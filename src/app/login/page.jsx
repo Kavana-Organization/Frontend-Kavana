@@ -158,6 +158,16 @@ export default function LoginPage() {
         toast.success('Login berhasil! Mengalihkan...');
 
         const role = result.data.role || 'mahasiswa';
+        // Akun yang dibuat admin wajib mengganti password awal lebih dulu;
+        // backend menolak endpoint lain sampai password diganti.
+        if (result.data.must_change_password) {
+          toast.info('Ganti password awal Anda dulu sebelum memakai menu lain.');
+          setTimeout(() => {
+            router.push('/dashboard/profile?ganti-password=1');
+          }, 500);
+          return;
+        }
+
         const dashboardUrl = ROLE_DASHBOARD_ROUTE[role] || ROLE_DASHBOARD_ROUTE.mahasiswa;
 
         setTimeout(() => {

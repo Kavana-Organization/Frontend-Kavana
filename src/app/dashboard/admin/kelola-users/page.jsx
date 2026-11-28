@@ -10,7 +10,9 @@ import {
   ToggleLeft,
   ToggleRight,
   Trash2,
+  Upload,
   UserCog,
+  UserPlus,
 } from 'lucide-react';
 import { toast } from '@/lib/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -50,6 +52,8 @@ import { useAuthStore } from '@/store/auth-store';
 import { adminAPI } from '@/lib/api';
 import { TITLE_MAP } from '@/lib/constants';
 import { isActiveFlag } from '@/lib/utils';
+import { AddMahasiswaDialog } from './add-mahasiswa-dialog';
+import { ImportMahasiswaDialog } from './import-mahasiswa-dialog';
 
 const ROLE_COLORS = {
   mahasiswa: 'ctp-blue',
@@ -86,6 +90,8 @@ export default function KelolaUsersPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [showAddMahasiswa, setShowAddMahasiswa] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const [profileForm, setProfileForm] = useState(EMPTY_FORM);
   const [passwordForm, setPasswordForm] = useState(EMPTY_PASSWORD_FORM);
   const [saving, setSaving] = useState(false);
@@ -298,6 +304,18 @@ export default function KelolaUsersPage() {
       <PageHeader
         title={TITLE_MAP['kelola-users'] || 'Kelola Users'}
         subtitle="Filter berdasarkan peran, perbarui profil akun, atur ulang kata sandi, atau ubah status aktif pengguna."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" onClick={() => setShowImport(true)}>
+              <Upload className="h-4 w-4" aria-hidden="true" />
+              <span>Impor CSV</span>
+            </Button>
+            <Button type="button" onClick={() => setShowAddMahasiswa(true)}>
+              <UserPlus className="h-4 w-4" aria-hidden="true" />
+              <span>Tambah Mahasiswa</span>
+            </Button>
+          </div>
+        }
       />
 
       <div className="space-y-2">
@@ -685,6 +703,18 @@ export default function KelolaUsersPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AddMahasiswaDialog
+        open={showAddMahasiswa}
+        onOpenChange={setShowAddMahasiswa}
+        onCreated={loadData}
+      />
+
+      <ImportMahasiswaDialog
+        open={showImport}
+        onOpenChange={setShowImport}
+        onImported={loadData}
+      />
 
       <ConfirmActionDialog
         open={deleteDialogOpen}

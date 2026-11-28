@@ -97,6 +97,19 @@ export default function ProfilePage() {
   // Password form
   const [pwForm, setPwForm] = useState({ oldPw: '', newPw: '', confirmPw: '' });
   const [pwSaving, setPwSaving] = useState(false);
+  const passwordCardRef = useRef(null);
+  // Diisi saat login mengarahkan ke /dashboard/profile?ganti-password=1.
+  const [forcePasswordChange, setForcePasswordChange] = useState(
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('ganti-password')
+  );
+
+  useEffect(() => {
+    if (!forcePasswordChange) return;
+    const timer = setTimeout(() => {
+      passwordCardRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [forcePasswordChange]);
 
   const isMahasiswa = role === 'mahasiswa';
   const isDosenBased = ['dosen', 'koordinator', 'kaprodi', 'penguji'].includes(role);
@@ -177,6 +190,7 @@ export default function ProfilePage() {
       if (res.ok) {
         toast.success('Password berhasil diubah!');
         setPwForm({ oldPw: '', newPw: '', confirmPw: '' });
+        setForcePasswordChange(false);
       } else {
         toast.error(res.error || 'Gagal mengubah password');
       }
@@ -507,7 +521,7 @@ export default function ProfilePage() {
 
         {/* ===================== RIGHT COLUMN: SECURITY & PREFERENCES ===================== */}
         <div data-testid="profile-security-col" className="space-y-6 min-w-0">
-          <Card variant="muted" className="bg-[var(--surface-raised)]">
+          <Card ref={passwordCardRef} variant="muted" className="bg-[var(--surface-raised)]">
             <CardHeader className="border-b border-[var(--line)]">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Key className="h-4 w-4 text-[var(--text-muted)] shrink-0" aria-hidden="true" />
@@ -515,7 +529,18 @@ export default function ProfilePage() {
               </CardTitle>
               <CardDescription>Perbarui password akun Anda secara berkala.</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
+              {forcePasswordChange && (
+                <div className="rounded-lg border border-[hsl(var(--ctp-peach)/0.45)] bg-[hsl(var(--ctp-peach)/0.10)] px-3.5 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <StatusBadge status="waiting" label="Wajib ganti password" />
+                  </div>
+                  <p className="mt-2 text-xs text-[var(--text-body)]">
+                    Anda masih memakai password awal dari admin. Setelah diganti, seluruh menu kembali
+                    bisa dipakai.
+                  </p>
+                </div>
+              )}
               <form onSubmit={handleChangePw} className="space-y-4">
                 <Field label="Password Lama" required>
                   {(a11y) => (
