@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, UserCog } from 'lucide-react';
+import { Plus, UserCog, Pencil } from 'lucide-react';
 import { toast } from '@/lib/alert';
+import { apiRequest } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -33,6 +34,9 @@ export default function KelolaDosenPage() {
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState({ nama: '', email: '', password: '' });
+  const [editTarget, setEditTarget] = useState(null);
+  const [editForm, setEditForm] = useState({ nama: '', email: '', nidn: '', no_wa: '', kode_dosen: '', nik: '' });
+  const [savingEdit, setSavingEdit] = useState(false);
 
   useEffect(() => {
     if (role && role !== 'admin') {
@@ -71,6 +75,56 @@ export default function KelolaDosenPage() {
       }
     } catch {
       toast.error('Kesalahan jaringan');
+    }
+  };
+
+  const openEdit = (dosen) => {
+    setEditTarget(dosen);
+    setEditForm({
+      nama: dosen.nama || '',
+      email: dosen.email || '',
+      nidn: dosen.nidn || '',
+      no_wa: dosen.no_wa || '',
+      kode_dosen: dosen.kode_dosen || '',
+      // NIK tidak pernah dikirim lengkap; kosong berarti tidak diubah.
+      nik: '',
+    });
+  };
+
+  const handleEdit = async (event) => {
+    event.preventDefault();
+    if (!editTarget) return;
+    if (!editForm.nama.trim() || !editForm.email.trim()) {
+      toast.error('Nama dan email wajib diisi');
+      return;
+    }
+
+    setSavingEdit(true);
+    try {
+      const res = await apiRequest(`/api/admin/dosen/${editTarget.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          nama: editForm.nama.trim(),
+          email: editForm.email.trim(),
+          nidn: editForm.nidn.trim(),
+          no_wa: editForm.no_wa.trim(),
+          kode_dosen: editForm.kode_dosen.trim(),
+          nik: editForm.nik.trim() || undefined,
+        }),
+      });
+
+      if (!res.ok) {
+        toast.error(res.error || 'Gagal memperbarui data dosen');
+        return;
+      }
+
+      toast.success('Data dosen diperbarui');
+      setEditTarget(null);
+      await loadData();
+    } catch {
+      toast.error('Kesalahan jaringan');
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -157,7 +211,9 @@ export default function KelolaDosenPage() {
                 <TableRow>
                   <TableHead>Dosen</TableHead>
                   <TableHead>Email</TableHead>
+                  <TableHead>Tanda tangan</TableHead>
                   <TableHead className="text-right">Bimbingan</TableHead>
+                  <TableHead className="text-right">Aksi</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -175,11 +231,23 @@ export default function KelolaDosenPage() {
                           {d.email || '-'}
                         </span>
                       </TableCell>
+                      <TableCell data-label="Tanda tangan">
+                        <StatusBadge
+                          status={d.signature_ready ? 'active' : 'waiting'}
+                          label={d.signature_ready ? 'Aktif' : 'Belum lengkap'}
+                        />
+                      </TableCell>
                       <TableCell data-label="Bimbingan" className="sm:text-right">
                         <StatusBadge
                           status={count > 0 ? 'active' : 'neutral'}
                           label={`${count} mhs`}
                         />
+                      </TableCell>
+                      <TableCell data-label="Aksi" className="sm:text-right">
+                        <Button type="button" variant="outline" size="sm" onClick={() => openEdit(d)}>
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Edit</span>
+                        </Button>
                       </TableCell>
                     </TableRow>
                   );
@@ -247,6 +315,96 @@ export default function KelolaDosenPage() {
               Batal
             </Button>
             <Button type="submit">Tambah</Button>
+          </div>
+        </form>
+      </DashboardDialog>
+
+      <DashboardDialog
+        open={Boolean(editTarget)}
+        onOpenChange={(open) => {
+          if (!savingEdit && !open) setEditTarget(null);
+        }}
+        title="Edit Data Dosen"
+        description="Perbaiki identitas dosen, termasuk data yang tercetak pada tanda tangan QR."
+        className="rounded-xl border-[var(--line)] bg-[var(--surface-raised)] text-[var(--text-strong)]"
+      >
+        <form onSubmit={handleEdit} className="space-y-4">
+          <Field label="Nama Lengkap" required>
+            {(a11y) => (
+              <Input
+                {...a11y}
+                value={editForm.nama}
+                onChange={(e) => setEditForm((prev) => ({ ...prev, nama: e.target.value }))}
+                className="bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-strong)]"
+              />
+            )}
+          </Field>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label="Email" required>
+              {(a11y) => (
+                <Input
+                  {...a11y}
+                  type="email"
+                  value={editForm.email}
+                  onChange={(e) => setEditForm((prev) => ({ ...prev, email: e.target.value }))}
+                  className="bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-strong)]"
+                />
+              )}
+            </Field>
+            <Field label="NIDN">
+              {(a11y) => (
+                <Input
+                  {...a11y}
+                  value={editForm.nidn}
+                  onChange={(e) => setEditForm((prev) => ({ ...prev, nidn: e.target.value }))}
+                  className="bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-strong)] font-mono tabular-nums"
+                />
+              )}
+            </Field>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label="Kode Dosen" hint="Dicetak pada tanda tangan QR bimbingan.">
+              {(a11y) => (
+                <Input
+                  {...a11y}
+                  value={editForm.kode_dosen}
+                  onChange={(e) => setEditForm((prev) => ({ ...prev, kode_dosen: e.target.value }))}
+                  placeholder="Contoh: ULBI-D4TI-001"
+                  maxLength={20}
+                  className="bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-strong)] font-mono"
+                />
+              )}
+            </Field>
+            <Field label="NIK Kepegawaian" hint="Kosongkan jika tidak diubah. NIK lengkap hanya disimpan di server.">
+              {(a11y) => (
+                <Input
+                  {...a11y}
+                  value={editForm.nik}
+                  onChange={(e) => setEditForm((prev) => ({ ...prev, nik: e.target.value.slice(0, 32) }))}
+                  placeholder={editTarget?.nik_masked || 'Nomor identitas kepegawaian'}
+                  maxLength={32}
+                  className="bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-strong)] font-mono"
+                />
+              )}
+            </Field>
+          </div>
+          <Field label="No. WhatsApp">
+            {(a11y) => (
+              <Input
+                {...a11y}
+                value={editForm.no_wa}
+                onChange={(e) => setEditForm((prev) => ({ ...prev, no_wa: e.target.value }))}
+                className="bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-strong)] font-mono tabular-nums"
+              />
+            )}
+          </Field>
+          <div className="flex flex-wrap justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => setEditTarget(null)} disabled={savingEdit}>
+              Batal
+            </Button>
+            <Button type="submit" disabled={savingEdit}>
+              {savingEdit ? 'Menyimpan...' : 'Simpan'}
+            </Button>
           </div>
         </form>
       </DashboardDialog>
