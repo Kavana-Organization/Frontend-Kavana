@@ -1,8 +1,10 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { Check, X } from 'lucide-react';
 import { toast } from '@/lib/alert';
 import { apiRequest } from '@/lib/api';
+import { checkPassword, checkStudentEmail } from '@/lib/credentials';
 import { DashboardDialog } from '@/components/shared/dashboard-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -48,6 +50,8 @@ export function AddMahasiswaDialog({ open, onOpenChange, onCreated, angkatanOpti
   const [saving, setSaving] = useState(false);
 
   const angkatanChoices = useMemo(() => buildAngkatanChoices(angkatanOptions), [angkatanOptions]);
+  const emailCheck = checkStudentEmail(form.email);
+  const passwordCheck = checkPassword(form.password);
 
   const update = (key) => (event) => {
     setForm((prev) => ({ ...prev, [key]: event.target.value }));
@@ -65,8 +69,12 @@ export function AddMahasiswaDialog({ open, onOpenChange, onCreated, angkatanOpti
       toast.error('NPM, nama, dan email wajib diisi');
       return;
     }
-    if (form.password.length < 8) {
-      toast.error('Password minimal 8 karakter');
+    if (!emailCheck.ok) {
+      toast.error(emailCheck.message);
+      return;
+    }
+    if (!passwordCheck.ok) {
+      toast.error(passwordCheck.message);
       return;
     }
 
@@ -156,9 +164,21 @@ export function AddMahasiswaDialog({ open, onOpenChange, onCreated, angkatanOpti
             )}
           </Field>
         </div>
-        <Field label="Email" required hint="Wajib memakai domain kampus std.ulbi.ac.id.">
+        <Field
+          label="Email"
+          required
+          hint="Wajib memakai domain kampus std.ulbi.ac.id."
+          error={form.email && !emailCheck.ok ? emailCheck.message : undefined}
+        >
           {(a11y) => (
-            <Input {...a11y} type="email" value={form.email} onChange={update('email')} placeholder="nama@std.ulbi.ac.id" />
+            <Input
+              {...a11y}
+              type="email"
+              value={form.email}
+              onChange={update('email')}
+              placeholder="nama@std.ulbi.ac.id"
+              autoComplete="off"
+            />
           )}
         </Field>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -195,9 +215,39 @@ export function AddMahasiswaDialog({ open, onOpenChange, onCreated, angkatanOpti
             )}
           </Field>
         </div>
-        <Field label="Password Awal" required hint="Minimal 8 karakter. Sampaikan ke mahasiswa lewat jalur resmi.">
+        <Field
+          label="Password Awal"
+          required
+          error={form.password && !passwordCheck.ok ? passwordCheck.message : undefined}
+        >
           {(a11y) => (
-            <Input {...a11y} type="text" value={form.password} onChange={update('password')} placeholder="Password awal" autoComplete="new-password" />
+            <div className="space-y-2">
+              <Input
+                {...a11y}
+                type="text"
+                value={form.password}
+                onChange={update('password')}
+                placeholder="Password awal"
+                autoComplete="new-password"
+              />
+              <ul className="space-y-1" aria-label="Syarat password">
+                {passwordCheck.results.map((rule) => (
+                  <li
+                    key={rule.id}
+                    className={`flex items-center gap-1.5 text-xs ${
+                      rule.ok ? 'text-[hsl(var(--ctp-green))]' : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {rule.ok ? (
+                      <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{rule.label}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </Field>
         <label className="flex items-start gap-2.5 rounded-lg border border-[var(--line)] bg-[var(--surface-sunken)] px-3.5 py-2.5">

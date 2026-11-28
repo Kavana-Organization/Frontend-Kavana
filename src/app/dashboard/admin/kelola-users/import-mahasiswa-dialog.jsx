@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Download, FileUp } from 'lucide-react';
+import { Check, Download, FileUp, X } from 'lucide-react';
 import { toast } from '@/lib/alert';
 import { apiRequest } from '@/lib/api';
 import { DashboardDialog } from '@/components/shared/dashboard-dialog';
@@ -11,6 +11,7 @@ import { Field } from '@/components/ui/field';
 import { Checkbox } from '@/components/ui/checkbox';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { buildMahasiswaTemplate, downloadCsv, parseCsv } from '@/lib/csv';
+import { checkPassword } from '@/lib/credentials';
 
 const STATUS_TONE = {
   ok: { status: 'active', label: 'Siap' },
@@ -100,11 +101,11 @@ export function ImportMahasiswaDialog({ open, onOpenChange, onImported }) {
       toast.error('Tidak ada baris yang siap diimpor');
       return;
     }
-    if (password.length < 8) {
-      toast.error('Password awal minimal 8 karakter');
+    const batchCheck = checkPassword(password);
+    if (!batchCheck.ok) {
+      toast.error(batchCheck.message);
       return;
     }
-
     setBusy(true);
     try {
       const res = await apiRequest('/api/admin/mahasiswa/import', {
@@ -129,6 +130,7 @@ export function ImportMahasiswaDialog({ open, onOpenChange, onImported }) {
 
   const summary = preview?.summary;
   const rows = preview?.rows || [];
+  const passwordCheck = checkPassword(password);
   const readyRows = rows.filter((row) => row.status === 'ok');
   const problemRows = rows.filter((row) => row.status !== 'ok');
 
@@ -234,16 +236,40 @@ export function ImportMahasiswaDialog({ open, onOpenChange, onImported }) {
             </p>
           )}
 
-          <Field label="Password Awal untuk Batch Ini" required hint="Minimal 8 karakter, dipakai semua mahasiswa pada impor ini.">
+          <Field
+            label="Password Awal untuk Batch Ini"
+            required
+            hint="Minimal 8 karakter, dipakai semua mahasiswa pada impor ini."
+            error={password && !passwordCheck.ok ? passwordCheck.message : undefined}
+          >
             {(a11y) => (
-              <Input
-                {...a11y}
-                type="text"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="Password awal batch"
-                autoComplete="new-password"
-              />
+              <div className="space-y-2">
+                <Input
+                  {...a11y}
+                  type="text"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="Password awal batch"
+                  autoComplete="new-password"
+                />
+                <ul className="space-y-1" aria-label="Syarat password">
+                  {passwordCheck.results.map((rule) => (
+                    <li
+                      key={rule.id}
+                      className={`flex items-center gap-1.5 text-xs ${
+                        rule.ok ? 'text-[hsl(var(--ctp-green))]' : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {rule.ok ? (
+                        <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>{rule.label}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </Field>
 
