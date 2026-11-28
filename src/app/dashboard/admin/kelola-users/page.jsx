@@ -13,6 +13,7 @@ import {
   Upload,
   UserCog,
   UserPlus,
+  Users,
 } from 'lucide-react';
 import { toast } from '@/lib/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -54,6 +55,7 @@ import { TITLE_MAP } from '@/lib/constants';
 import { isActiveFlag } from '@/lib/utils';
 import { AddMahasiswaDialog } from './add-mahasiswa-dialog';
 import { ImportMahasiswaDialog } from './import-mahasiswa-dialog';
+import { BulkStatusDialog } from './bulk-status-dialog';
 
 const ROLE_COLORS = {
   mahasiswa: 'ctp-blue',
@@ -92,6 +94,7 @@ export default function KelolaUsersPage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [showAddMahasiswa, setShowAddMahasiswa] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [showBulk, setShowBulk] = useState(false);
   const [profileForm, setProfileForm] = useState(EMPTY_FORM);
   const [passwordForm, setPasswordForm] = useState(EMPTY_PASSWORD_FORM);
   const [saving, setSaving] = useState(false);
@@ -151,6 +154,19 @@ export default function KelolaUsersPage() {
     setPasswordForm(EMPTY_PASSWORD_FORM);
     setPasswordOpen(true);
   };
+
+  // Pilihan angkatan untuk aksi massal, diambil dari data yang sedang tampil.
+  const angkatanOptions = useMemo(
+    () =>
+      [...new Set(
+        users
+          .filter((user) => user.role === 'mahasiswa' && user.angkatan)
+          .map((user) => Number(user.angkatan))
+      )]
+        .filter((year) => Number.isFinite(year))
+        .sort((a, b) => b - a),
+    [users]
+  );
 
   const filtered = useMemo(
     () =>
@@ -306,6 +322,10 @@ export default function KelolaUsersPage() {
         subtitle="Filter berdasarkan peran, perbarui profil akun, atur ulang kata sandi, atau ubah status aktif pengguna."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" onClick={() => setShowBulk(true)}>
+              <Users className="h-4 w-4" aria-hidden="true" />
+              <span>Aksi Massal</span>
+            </Button>
             <Button type="button" variant="outline" onClick={() => setShowImport(true)}>
               <Upload className="h-4 w-4" aria-hidden="true" />
               <span>Impor CSV</span>
@@ -703,6 +723,13 @@ export default function KelolaUsersPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <BulkStatusDialog
+        open={showBulk}
+        onOpenChange={setShowBulk}
+        onDone={loadData}
+        angkatanOptions={angkatanOptions}
+      />
 
       <AddMahasiswaDialog
         open={showAddMahasiswa}
