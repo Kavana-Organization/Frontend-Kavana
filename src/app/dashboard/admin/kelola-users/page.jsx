@@ -50,7 +50,7 @@ import { LoadingState } from '@/components/shared/loading-state';
 import { EmptyState } from '@/components/shared/empty-state';
 import { ConfirmActionDialog } from '@/components/shared/confirm-action-dialog';
 import { useAuthStore } from '@/store/auth-store';
-import { adminAPI } from '@/lib/api';
+import { adminAPI, apiRequest } from '@/lib/api';
 import { TITLE_MAP } from '@/lib/constants';
 import { isActiveFlag } from '@/lib/utils';
 import { AddMahasiswaDialog } from './add-mahasiswa-dialog';
@@ -98,24 +98,41 @@ export default function KelolaUsersPage() {
   const [profileForm, setProfileForm] = useState(EMPTY_FORM);
   const [passwordForm, setPasswordForm] = useState(EMPTY_PASSWORD_FORM);
   const [saving, setSaving] = useState(false);
+  const [page, setPage] = useState(1);
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [pagination, setPagination] = useState({ page: 1, limit: 25, total: 0, total_pages: 1 });
+  const [counts, setCounts] = useState({ all: 0, mahasiswa: 0, dosen: 0, koordinator: 0, kaprodi: 0, penguji: 0 });
+  const [angkatanList, setAngkatanList] = useState([]);
+
+  // Pencarian dikirim ke server setelah jeda singkat agar tidak menembak
+  // query pada setiap ketikan.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setAppliedSearch(search.trim());
+      setPage(1);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const loadData = useCallback(async () => {
+    const params = new URLSearchParams({ page: String(page), limit: '25' });
+    if (filterRole !== 'all') params.set('role', filterRole);
+    if (appliedSearch) params.set('q', appliedSearch);
+
     try {
-      const res = await adminAPI.getAllUsers();
+      const res = await apiRequest(`/api/admin/users/page?${params.toString()}`, { skipCache: true });
       if (res.ok) {
-        const data = res.data;
-        if (Array.isArray(data)) {
-          setUsers(data);
-        } else {
-          setUsers([...(data.mahasiswa || []), ...(data.dosen || [])]);
-        }
+        setUsers(res.data.users || []);
+        setPagination(res.data.pagination || { page: 1, limit: 25, total: 0, total_pages: 1 });
+        setCounts(res.data.counts || { all: 0, mahasiswa: 0, dosen: 0, koordinator: 0, kaprodi: 0, penguji: 0 });
+        setAngkatanList(res.data.angkatan_options || []);
       }
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [appliedSearch, filterRole, page]);
 
   useEffect(() => {
     if (!role) return;
@@ -141,8 +158,8 @@ export default function KelolaUsersPage() {
       nama: user.nama || '',
       email: user.email || '',
       no_wa: user.no_wa || '',
-      npm: user.npm || '',
-      nidn: user.nidn || '',
+      npm: user.role === 'mahasiswa' ? user.identifier || '' : '',
+      nidn: user.role === 'mahasiswa' ? '' : user.identifier || '',
       angkatan: user.angkatan ? String(user.angkatan) : '',
       jalur: user.jalur || 'regular',
     });
@@ -155,42 +172,21 @@ export default function KelolaUsersPage() {
     setPasswordOpen(true);
   };
 
-  // Pilihan angkatan untuk aksi massal, diambil dari data yang sedang tampil.
-  const angkatanOptions = useMemo(
-    () =>
-      [...new Set(
-        users
-          .filter((user) => user.role === 'mahasiswa' && user.angkatan)
-          .map((user) => Number(user.angkatan))
-      )]
-        .filter((year) => Number.isFinite(year))
-        .sort((a, b) => b - a),
-    [users]
-  );
+  const angkatanOptions = useMemo(() => angkatanList, [angkatanList]);
 
-  const filtered = useMemo(
-    () =>
-      users.filter((user) => {
-        if (filterRole !== 'all' && user.role !== filterRole) return false;
-        if (!search) return true;
-        const keyword = search.toLowerCase();
-        return [user.nama, user.email, user.npm, user.nidn]
-          .filter(Boolean)
-          .some((value) => String(value).toLowerCase().includes(keyword));
-      }),
-    [filterRole, search, users]
-  );
+  // Penyaringan sudah dilakukan server; daftar ini siap ditampilkan.
+  const filtered = users;
 
   const roleCounts = useMemo(
     () => ({
-      all: users.length,
-      mahasiswa: users.filter((user) => user.role === 'mahasiswa').length,
-      dosen: users.filter((user) => user.role === 'dosen').length,
-      koordinator: users.filter((user) => user.role === 'koordinator').length,
-      kaprodi: users.filter((user) => user.role === 'kaprodi').length,
-      admin: users.filter((user) => user.role === 'admin').length,
+      all: counts.all,
+      mahasiswa: counts.mahasiswa,
+      dosen: counts.dosen,
+      koordinator: counts.koordinator,
+      kaprodi: counts.kaprodi,
+      admin: counts.admin || 0,
     }),
-    [users]
+    [counts]
   );
 
   const handleToggle = async (user) => {
@@ -360,7 +356,10 @@ export default function KelolaUsersPage() {
                 size="sm"
                 variant={active ? 'default' : 'outline'}
                 aria-pressed={active}
-                onClick={() => setFilterRole(entryRole)}
+                onClick={() => {
+                  setFilterRole(entryRole);
+                  setPage(1);
+                }}
                 className="gap-2"
               >
                 <span>{roleTitle}</span>
@@ -444,7 +443,7 @@ export default function KelolaUsersPage() {
                       </TableCell>
                       <TableCell data-label="Identitas">
                         <div className="font-mono text-xs tabular-nums text-[var(--text-body)]">
-                          <span>{user.npm || user.nidn || '-'}</span>
+                          <span>{user.identifier || '-'}</span>
                           {user.angkatan ? (
                             <span className="text-[var(--text-muted)]"> · {user.angkatan}</span>
                           ) : null}
@@ -514,6 +513,33 @@ export default function KelolaUsersPage() {
               </TableBody>
             </Table>
           )}
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-3">
+            <p className="text-xs text-[var(--text-muted)]">
+              Menampilkan {filtered.length} dari {pagination.total} pengguna · halaman{' '}
+              {pagination.page} dari {pagination.total_pages}
+            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+                disabled={pagination.page <= 1}
+              >
+                Sebelumnya
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setPage((prev) => Math.min(pagination.total_pages, prev + 1))}
+                disabled={pagination.page >= pagination.total_pages}
+              >
+                Berikutnya
+              </Button>
+            </div>
+          </div>
         </CardContent>
       </Card>
 
