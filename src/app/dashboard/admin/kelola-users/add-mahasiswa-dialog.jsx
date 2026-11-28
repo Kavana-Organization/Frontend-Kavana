@@ -29,11 +29,26 @@ const EMPTY_FORM = {
 };
 
 /** Tahun ajaran yang selalu bisa dipilih walau belum ada mahasiswanya. */
+/**
+ * Daftar angkatan yang bisa dipilih: rentang berurutan dari enam tahun
+ * terakhir sampai tahun depan, ditambah angkatan lama yang memang sudah ada
+ * di data. Rentang dibuat utuh supaya tidak muncul lubang seperti 2024, 2026,
+ * 2027 ketika suatu tahun belum punya mahasiswa.
+ */
 function buildAngkatanChoices(existing = []) {
   const currentYear = new Date().getFullYear();
-  return [...new Set([...existing, currentYear, currentYear + 1].map((year) => Number(year)))]
-    .filter((year) => Number.isInteger(year))
-    .sort((a, b) => b - a);
+  const knownYears = existing
+    .map((year) => Number(year))
+    .filter((year) => Number.isInteger(year));
+
+  const newest = Math.max(currentYear + 1, ...knownYears);
+  const oldest = Math.min(currentYear - 5, ...knownYears);
+
+  const years = [];
+  for (let year = newest; year >= oldest; year -= 1) {
+    years.push(year);
+  }
+  return years;
 }
 
 /**
