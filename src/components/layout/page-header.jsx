@@ -7,6 +7,7 @@ export function PageHeader({
   subtitle,
   breadcrumb,
   children,
+  actions,
   className,
 }) {
   return (
@@ -68,9 +69,10 @@ export function PageHeader({
           <p className="text-sm text-[var(--text-muted)]">{subtitle}</p>
         )}
       </div>
-      {children && (
-        <div className="flex items-center gap-2 shrink-0 sm:gap-3">
+      {(children || actions) && (
+        <div className="flex flex-wrap items-center gap-2 shrink-0 sm:gap-3">
           {children}
+          {actions}
         </div>
       )}
     </header>
