@@ -761,6 +761,7 @@ export default function KelolaUsersPage() {
         open={showAddMahasiswa}
         onOpenChange={setShowAddMahasiswa}
         onCreated={loadData}
+        angkatanOptions={angkatanOptions}
       />
 
       <ImportMahasiswaDialog

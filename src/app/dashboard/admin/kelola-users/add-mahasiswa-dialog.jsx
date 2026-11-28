@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { toast } from '@/lib/alert';
 import { apiRequest } from '@/lib/api';
 import { DashboardDialog } from '@/components/shared/dashboard-dialog';
@@ -26,22 +26,35 @@ const EMPTY_FORM = {
   password: '',
 };
 
+/** Tahun ajaran yang selalu bisa dipilih walau belum ada mahasiswanya. */
+function buildAngkatanChoices(existing = []) {
+  const currentYear = new Date().getFullYear();
+  return [...new Set([...existing, currentYear, currentYear + 1].map((year) => Number(year)))]
+    .filter((year) => Number.isInteger(year))
+    .sort((a, b) => b - a);
+}
+
 /**
  * Tambah satu mahasiswa secara manual.
  * Password ditentukan admin, dan akun wajib ganti password saat login pertama
  * kecuali admin mematikan centangnya.
  */
-export function AddMahasiswaDialog({ open, onOpenChange, onCreated }) {
-  const [form, setForm] = useState(EMPTY_FORM);
+export function AddMahasiswaDialog({ open, onOpenChange, onCreated, angkatanOptions = [] }) {
+  const [form, setForm] = useState({
+    ...EMPTY_FORM,
+    angkatan: String(new Date().getFullYear()),
+  });
   const [forceChange, setForceChange] = useState(true);
   const [saving, setSaving] = useState(false);
+
+  const angkatanChoices = useMemo(() => buildAngkatanChoices(angkatanOptions), [angkatanOptions]);
 
   const update = (key) => (event) => {
     setForm((prev) => ({ ...prev, [key]: event.target.value }));
   };
 
   const reset = () => {
-    setForm(EMPTY_FORM);
+    setForm({ ...EMPTY_FORM, angkatan: String(new Date().getFullYear()) });
     setForceChange(true);
   };
 
@@ -119,16 +132,27 @@ export function AddMahasiswaDialog({ open, onOpenChange, onCreated }) {
               />
             )}
           </Field>
-          <Field label="Angkatan" hint="Tahun masuk, misalnya 2024.">
+          <Field label="Angkatan" hint="Pilih tahun masuk mahasiswa.">
             {(a11y) => (
-              <Input
-                {...a11y}
+              <Select
                 value={form.angkatan}
-                onChange={(event) => setForm((prev) => ({ ...prev, angkatan: event.target.value.replace(/\D/g, '').slice(0, 4) }))}
-                placeholder="2024"
-                inputMode="numeric"
-                className="font-mono tabular-nums"
-              />
+                onValueChange={(value) => setForm((prev) => ({ ...prev, angkatan: value }))}
+              >
+                <SelectTrigger
+                  id={a11y.id}
+                  aria-describedby={a11y['aria-describedby']}
+                  className="w-full bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-strong)] font-mono tabular-nums"
+                >
+                  <SelectValue placeholder="Pilih angkatan" />
+                </SelectTrigger>
+                <SelectContent className="bg-[var(--surface-raised)] border-[var(--line)] text-[var(--text-strong)]">
+                  {angkatanChoices.map((year) => (
+                    <SelectItem key={year} value={String(year)}>
+                      {year}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
           </Field>
         </div>
