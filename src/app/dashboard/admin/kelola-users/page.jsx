@@ -66,6 +66,12 @@ const ROLE_COLORS = {
 };
 const JALUR_OPTIONS = ['regular', 'rpl'];
 
+/** Baca parameter URL sekali saat inisialisasi state (mis. dari pintasan dashboard). */
+function readQueryParam(key) {
+  if (typeof window === 'undefined') return null;
+  return new URLSearchParams(window.location.search).get(key);
+}
+
 const EMPTY_FORM = {
   nama: '',
   email: '',
@@ -87,14 +93,15 @@ export default function KelolaUsersPage() {
   const [loading, setLoading] = useState(true);
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState('');
-  const [filterRole, setFilterRole] = useState('all');
+  const [filterRole, setFilterRole] = useState(() => readQueryParam('role') || 'all');
+  const [statusFilter, setStatusFilter] = useState(() => readQueryParam('status') || 'all');
   const [selectedUser, setSelectedUser] = useState(null);
   const [editOpen, setEditOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [showAddMahasiswa, setShowAddMahasiswa] = useState(false);
-  const [showImport, setShowImport] = useState(false);
-  const [showBulk, setShowBulk] = useState(false);
+  const [showAddMahasiswa, setShowAddMahasiswa] = useState(() => readQueryParam('aksi') === 'tambah');
+  const [showImport, setShowImport] = useState(() => readQueryParam('aksi') === 'impor');
+  const [showBulk, setShowBulk] = useState(() => readQueryParam('aksi') === 'massal');
   const [profileForm, setProfileForm] = useState(EMPTY_FORM);
   const [passwordForm, setPasswordForm] = useState(EMPTY_PASSWORD_FORM);
   const [saving, setSaving] = useState(false);
@@ -117,6 +124,7 @@ export default function KelolaUsersPage() {
   const loadData = useCallback(async () => {
     const params = new URLSearchParams({ page: String(page), limit: '25' });
     if (filterRole !== 'all') params.set('role', filterRole);
+    if (statusFilter !== 'all') params.set('status', statusFilter);
     if (appliedSearch) params.set('q', appliedSearch);
 
     try {
@@ -132,7 +140,7 @@ export default function KelolaUsersPage() {
     } finally {
       setLoading(false);
     }
-  }, [appliedSearch, filterRole, page]);
+  }, [appliedSearch, filterRole, statusFilter, page]);
 
   useEffect(() => {
     if (!role) return;

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowRight, Database, Settings, Shield, UserCog, Users } from 'lucide-react';
+import { ArrowRight, AlertTriangle, Database, Settings, Shield, Upload, UserCog, UserPlus, Users } from 'lucide-react';
 import {
   BarChart,
   Bar,
@@ -15,25 +15,13 @@ import {
 } from 'recharts';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { Field } from '@/components/ui/field';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { PageHeader } from '@/components/layout/page-header';
 import { LoadingState } from '@/components/shared/loading-state';
-import { EmptyState, ErrorState } from '@/components/shared/empty-state';
+import { ErrorState } from '@/components/shared/empty-state';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { useAuthStore } from '@/store/auth-store';
 import { adminAPI } from '@/lib/api';
 import { TITLE_MAP } from '@/lib/constants';
-import { isActiveFlag } from '@/lib/utils';
 
 const ROLE_LABELS = {
   mahasiswa: 'Mahasiswa',
@@ -49,37 +37,19 @@ export default function AdminDashboard() {
   const router = useRouter();
   const { role } = useAuthStore();
   const [stats, setStats] = useState(null);
-  const [users, setUsers] = useState([]);
-  const [search, setSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState('all');
   const [loading, setLoading] = useState(true);
-  const [widgetErrors, setWidgetErrors] = useState({
-    stats: false,
-    users: false,
-  });
+  const [statsError, setStatsError] = useState(false);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     try {
-      const [statsRes, usersRes] = await Promise.all([
-        adminAPI.getStats().catch(() => ({ ok: false })),
-        adminAPI.getAllUsers?.().catch(() => ({ ok: false })) ?? Promise.resolve({ ok: false }),
-      ]);
+      const statsRes = await adminAPI.getStats().catch(() => ({ ok: false }));
 
       if (statsRes?.ok) {
         setStats(statsRes.data);
-        setWidgetErrors((prev) => ({ ...prev, stats: false }));
+        setStatsError(false);
       } else {
-        setWidgetErrors((prev) => ({ ...prev, stats: true }));
-      }
-
-      if (usersRes?.ok) {
-        const data = usersRes.data;
-        const rows = Array.isArray(data)
-          ? data
-          : [...(data?.mahasiswa || []), ...(data?.dosen || [])];
-        setUsers(rows);
-        setWidgetErrors((prev) => ({ ...prev, users: false }));
+        setStatsError(true);
       }
     } catch (err) {
       console.error('Error:', err);
@@ -96,37 +66,42 @@ export default function AdminDashboard() {
     loadDashboard();
   }, [loadDashboard, role, router]);
 
-  const totalUsers = stats?.total_users || users.length || 0;
+  const totalUsers = stats?.total_users || 0;
   const totalMahasiswa = stats?.total_mahasiswa || 0;
   const totalDosen = stats?.total_dosen || 0;
 
   const roleDistribution = useMemo(() => {
     const dist = stats?.role_distribution;
-    if (dist && typeof dist === 'object') {
-      return Object.entries(dist)
-        .map(([key, v]) => ({ name: ROLE_LABELS[key] || key, v: Number(v) || 0 }))
-        .filter((d) => d.v > 0);
-    }
-    const counts = users.reduce((acc, u) => {
-      const key = u?.role || 'lainnya';
-      acc[key] = (acc[key] || 0) + 1;
-      return acc;
-    }, {});
-    return Object.entries(counts)
-      .map(([key, v]) => ({ name: ROLE_LABELS[key] || key, v }))
+    if (!dist || typeof dist !== 'object') return [];
+    return Object.entries(dist)
+      .map(([key, v]) => ({ name: ROLE_LABELS[key] || key, v: Number(v) || 0 }))
       .filter((d) => d.v > 0);
-  }, [stats, users]);
+  }, [stats]);
 
-  const filteredUsers = useMemo(() => {
-    return users.filter((u) => {
-      if (roleFilter !== 'all' && u.role !== roleFilter) return false;
-      if (!search.trim()) return true;
-      const q = search.toLowerCase();
-      return [u.nama, u.email, u.npm, u.nidn]
-        .filter(Boolean)
-        .some((val) => String(val).toLowerCase().includes(q));
-    });
-  }, [users, roleFilter, search]);
+  const attention = stats?.needs_attention || {};
+  const attentionItems = [
+    {
+      key: 'dosen',
+      count: Number(attention.dosen_tanpa_tanda_tangan) || 0,
+      title: 'Dosen belum lengkap Kode Dosen/NIK',
+      hint: 'Tanpa data ini, QR tanda tangan tidak menampilkan identitas resmi.',
+      href: '/dashboard/admin/kelola-users?role=dosen',
+    },
+    {
+      key: 'angkatan',
+      count: Number(attention.mahasiswa_tanpa_angkatan) || 0,
+      title: 'Mahasiswa tanpa angkatan',
+      hint: 'Angkatan dipakai untuk filter dan aksi massal.',
+      href: '/dashboard/admin/kelola-users?role=mahasiswa',
+    },
+    {
+      key: 'nonaktif',
+      count: Number(attention.akun_nonaktif) || 0,
+      title: 'Akun nonaktif',
+      hint: 'Pastikan penonaktifan memang disengaja.',
+      href: '/dashboard/admin/kelola-users?status=inactive',
+    },
+  ];
 
   if (loading) {
     return <LoadingState variant="dashboard" label="Memuat dashboard admin" />;
@@ -136,7 +111,7 @@ export default function AdminDashboard() {
     <div className="space-y-6">
       <PageHeader
         title={`Dashboard Admin · ${TITLE_MAP.dashboard || 'Ringkasan Kegiatan'}`}
-        subtitle="Pengelolaan data utilitarian: direktori pengguna, filter peran, statistik sistem, dan master data dosen."
+        subtitle="Ringkasan kegiatan akademik dan pintasan pekerjaan administratif."
       />
 
       {/* Metric Strip */}
@@ -171,108 +146,42 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* DB-6: Utilitarian User & Role Management Table directly on Admin Dashboard */}
-      <Card variant="muted" data-testid="admin-quick-users-card" data-source="adminAPI.getAllUsers">
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-1">
-            <CardTitle className="flex items-center gap-2 text-[var(--text-strong)]">
-              <Shield className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-              <span>Direktori Cepat Pengguna & Role</span>
-            </CardTitle>
-            <CardDescription className="text-[var(--text-muted)]">
-              Cari dan filter pengguna lintas peran, atau buka Kelola Users untuk aksi edit profil dan reset password.
-            </CardDescription>
-            <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label="Filter cepat role">
-              {['all', 'mahasiswa', 'dosen', 'koordinator', 'kaprodi', 'penguji', 'admin'].map((r) => (
-                <Button
-                  key={r}
-                  type="button"
-                  size="xs"
-                  variant={roleFilter === r ? 'default' : 'outline'}
-                  aria-pressed={roleFilter === r}
-                  onClick={() => setRoleFilter(r)}
-                >
-                  {r === 'all' ? 'Semua' : r.charAt(0).toUpperCase() + r.slice(1)}
-                </Button>
-              ))}
-            </div>
-          </div>
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-end">
-            <div className="w-full sm:w-64">
-              <Field label="Cari pengguna">
-                {(a11y) => (
-                  <Input
-                    {...a11y}
-                    name="adminDashboardSearch"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Nama, email, NPM, NIDN..."
-                    className="bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-strong)]"
-                  />
-                )}
-              </Field>
-            </div>
-            <Button asChild variant="outline" className="shrink-0">
-              <Link href="/dashboard/admin/kelola-users">
-                <span>Kelola Lengkap</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
-          </div>
+      {/* Perlu tindakan: hal yang menghambat proses akademik */}
+      <Card variant="muted" data-testid="admin-needs-attention" data-source="adminAPI.getStats">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-[var(--text-strong)]">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+            <span>Perlu Tindakan</span>
+          </CardTitle>
+          <CardDescription className="text-[var(--text-muted)]">
+            Data yang belum lengkap dan berdampak langsung ke proses akademik.
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          {filteredUsers.length === 0 ? (
-            <EmptyState
-              icon={Users}
-              title="Tidak ada ringkasan pengguna pada filter ini"
-              description="Buka menu Kelola Users untuk mengelola seluruh akun pengguna dan peran."
-              action={
-                <Button asChild variant="outline" size="sm">
-                  <Link href="/dashboard/admin/kelola-users">Buka Kelola Users</Link>
-                </Button>
-              }
-            />
+          {statsError ? (
+            <ErrorState title="Ringkasan tindakan gagal dimuat" onRetry={loadDashboard} />
           ) : (
-            <Table stackOnMobile density="compact">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nama & Email</TableHead>
-                  <TableHead className="w-[130px]">Role</TableHead>
-                  <TableHead className="w-[150px]">NPM / NIDN</TableHead>
-                  <TableHead className="w-[130px]">Status</TableHead>
-                  <TableHead className="w-[120px] text-right">Aksi</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredUsers.slice(0, 6).map((u, idx) => (
-                  <TableRow key={u.id || idx}>
-                    <TableCell data-label="Nama & Email" className="whitespace-normal break-words">
-                      <p className="font-medium text-[var(--text-strong)]">{u.nama || '-'}</p>
-                      <p className="text-xs text-[var(--text-muted)] break-all">{u.email || '-'}</p>
-                    </TableCell>
-                    <TableCell data-label="Role">
-                      <Badge variant="outline" className="capitalize">
-                        {u.role || '-'}
-                      </Badge>
-                    </TableCell>
-                    <TableCell data-label="NPM / NIDN" className="font-mono text-xs tabular-nums text-[var(--text-body)]">
-                      {u.npm || u.nidn || '-'}
-                    </TableCell>
-                    <TableCell data-label="Status">
+            <ul className="grid gap-2 sm:grid-cols-3">
+              {attentionItems.map((item) => (
+                <li key={item.key} className="min-w-0">
+                  <Link
+                    href={item.href}
+                    className="flex h-full flex-col gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface-sunken)] p-3.5 transition-colors hover:border-[var(--accent)]"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-sm font-medium text-[var(--text-strong)] break-words">
+                        {item.title}
+                      </span>
                       <StatusBadge
-                        status={isActiveFlag(u.is_active) ? 'active' : 'revoked'}
-                        label={isActiveFlag(u.is_active) ? 'Aktif' : 'Nonaktif'}
+                        status={item.count > 0 ? 'warning' : 'active'}
+                        label={item.count > 0 ? String(item.count) : 'Beres'}
                       />
-                    </TableCell>
-                    <TableCell data-label="Aksi" className="sm:text-right">
-                      <Button asChild variant="outline" size="xs">
-                        <Link href="/dashboard/admin/kelola-users">Kelola</Link>
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                    </div>
+                    <p className="text-xs text-[var(--text-muted)] break-words">{item.hint}</p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           )}
         </CardContent>
       </Card>
@@ -287,7 +196,7 @@ export default function AdminDashboard() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {widgetErrors.stats ? (
+            {statsError ? (
               <ErrorState title="Statistik distribusi role gagal dimuat" onRetry={loadDashboard} />
             ) : roleDistribution.length === 0 ? (
               <div className="flex h-[240px] items-center justify-center rounded-xl border border-dashed border-[var(--line)] text-sm text-[var(--text-muted)]">
@@ -354,17 +263,35 @@ export default function AdminDashboard() {
       </div>
 
       {/* Quick actions */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {[
           {
-            title: 'Kelola Users',
-            desc: 'Kelola semua pengguna dan peran sistem',
-            href: '/dashboard/admin/kelola-users',
+            title: 'Tambah Mahasiswa',
+            desc: 'Buat satu akun mahasiswa dengan password awal',
+            href: '/dashboard/admin/kelola-users?aksi=tambah',
+            icon: UserPlus,
+          },
+          {
+            title: 'Impor CSV',
+            desc: 'Unggah banyak mahasiswa sekaligus dengan pratinjau',
+            href: '/dashboard/admin/kelola-users?aksi=impor',
+            icon: Upload,
+          },
+          {
+            title: 'Aksi Massal',
+            desc: 'Aktifkan atau nonaktifkan per angkatan dan jalur',
+            href: '/dashboard/admin/kelola-users?aksi=massal',
             icon: Users,
           },
           {
+            title: 'Kelola Users',
+            desc: 'Cari, filter, dan perbarui akun pengguna',
+            href: '/dashboard/admin/kelola-users',
+            icon: Shield,
+          },
+          {
             title: 'Kelola Dosen',
-            desc: 'Kelola data master dosen pembimbing',
+            desc: 'Tambah akun dosen pembimbing',
             href: '/dashboard/admin/kelola-dosen',
             icon: UserCog,
           },
