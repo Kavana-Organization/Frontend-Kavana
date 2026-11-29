@@ -21,7 +21,7 @@ import { useAuthStore } from '@/store/auth-store';
 import { DesktopSidebar, MobileSidebar } from '@/components/layout/sidebar';
 import { AuthGuard } from '@/components/auth/auth-guard';
 import { MENU_CONFIG, TITLE_MAP, ROLE_LABEL, ROLE_DASHBOARD_ROUTE } from '@/lib/constants';
-import { getMenuHref, KAPRODI_KOORDINATOR_MENU_IDS } from '@/lib/menu-groups';
+import { getMenuHref, getMenuLabel, KAPRODI_KOORDINATOR_MENU_IDS } from '@/lib/menu-groups';
 import { formatAcademicDate } from '@/lib/status-tone';
 import { API_BASE_URL, getToken, invalidateApiCache, notificationAPI } from '@/lib/api';
 import { subscribeRealtimeUpdates, subscribeServerRealtimeUpdates, payloadTouchesPrefixes } from '@/lib/realtime';
@@ -267,7 +267,7 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
     );
     const items = rawMenu.map((item) => ({
       id: item.id,
-      label: item.label,
+      label: getMenuLabel(currentRole, item.id),
       href: getMenuHref(currentRole, item.id),
       icon: item.icon,
       category: ROLE_LABEL[currentRole] || 'Menu',

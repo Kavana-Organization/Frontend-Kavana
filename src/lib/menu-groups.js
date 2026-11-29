@@ -1,12 +1,16 @@
 import { MENU_CONFIG, ROLE_DASHBOARD_ROUTE } from './constants';
 
+/**
+ * Menu yang disembunyikan dari kaprodi yang TIDAK merangkap koordinator.
+ *
+ * `daftar-mahasiswa` sengaja TIDAK ada di sini: halaman itu kini memuat
+ * keputusan usulan mengulang, yang merupakan kewenangan kaprodi.
+ */
 export const KAPRODI_KOORDINATOR_MENU_IDS = new Set([
   'separator-koordinator',
   'kelola-periode',
   'validasi-proposal',
   'approve-pembimbing',
-  'daftar-mahasiswa',
-  'jadwal-sidang',
 ]);
 
 /**
@@ -24,6 +28,20 @@ export function getMenuHref(role, menuId) {
   if (menuId === 'settings') return '/dashboard/settings';
   const rolePrefix = ROLE_DASHBOARD_ROUTE[role] || (role ? `/dashboard/${role}` : '/dashboard');
   return `${rolePrefix}/${menuId}`;
+}
+
+/**
+ * Label tampilan untuk satu item menu, dengan menghormati labelOverrides
+ * pada definisi grup (dipakai mis. untuk membedakan istilah per peran).
+ */
+export function getMenuLabel(role, menuId) {
+  const def = GROUP_DEFS[role];
+  for (const group of def?.groups || []) {
+    const override = group.labelOverrides?.[menuId];
+    if (override) return override;
+  }
+  const item = (MENU_CONFIG[role] || []).find((entry) => entry.id === menuId);
+  return item?.label || menuId;
 }
 
 /**
@@ -105,8 +123,9 @@ export const GROUP_DEFS = {
         id: 'mahasiswa-dan-sidang',
         label: 'Mahasiswa dan Sidang',
         ids: ['daftar-mahasiswa', 'jadwal-sidang', 'revisi-monitoring'],
-        defaultOpen: false,
+        defaultOpen: true,
         pendingKeys: ['daftar-mahasiswa', 'jadwal-sidang', 'revisi-monitoring'],
+        labelOverrides: { 'daftar-mahasiswa': 'Rekap Mahasiswa' },
       },
       {
         id: 'dosen-pembimbing',
@@ -128,25 +147,36 @@ export const GROUP_DEFS = {
     standalone: ['dashboard'],
     groups: [
       {
-        id: 'manajemen-prodi',
-        label: 'Manajemen Prodi',
-        ids: ['kelola-koordinator', 'daftar-dosen', 'monitoring', 'revisi-monitoring'],
+        id: 'mahasiswa',
+        label: 'Mahasiswa',
+        ids: ['monitoring', 'daftar-mahasiswa', 'jadwal-sidang', 'revisi-monitoring'],
         defaultOpen: true,
-        pendingKeys: ['kelola-koordinator', 'daftar-dosen', 'monitoring', 'revisi-monitoring'],
+        pendingKeys: ['daftar-mahasiswa', 'jadwal-sidang', 'revisi-monitoring'],
+        labelOverrides: {
+          monitoring: 'Progres Mahasiswa',
+          'daftar-mahasiswa': 'Daftar & Keputusan Mahasiswa',
+        },
       },
       {
-        id: 'otoritas-koordinator',
-        label: 'Otoritas Koordinator',
-        ids: ['kelola-periode', 'validasi-proposal', 'approve-pembimbing', 'daftar-mahasiswa', 'jadwal-sidang'],
+        id: 'periode-dan-proposal',
+        label: 'Periode dan Proposal',
+        ids: ['kelola-periode', 'validasi-proposal', 'approve-pembimbing'],
         defaultOpen: false,
-        pendingKeys: ['kelola-periode', 'validasi-proposal', 'approve-pembimbing', 'daftar-mahasiswa', 'jadwal-sidang'],
+        pendingKeys: ['kelola-periode', 'validasi-proposal', 'approve-pembimbing'],
       },
       {
-        id: 'dosen-pembimbing',
-        label: 'Dosen Pembimbing',
+        id: 'persetujuan',
+        label: 'Persetujuan',
         ids: ['mahasiswa-bimbingan', 'bimbingan-approve', 'laporan-approve', 'revisi-approve'],
         defaultOpen: false,
         pendingKeys: ['mahasiswa-bimbingan', 'bimbingan-approve', 'laporan-approve', 'revisi-approve'],
+      },
+      {
+        id: 'prodi-dan-dosen',
+        label: 'Prodi dan Dosen',
+        ids: ['kelola-koordinator', 'daftar-dosen'],
+        defaultOpen: false,
+        pendingKeys: ['kelola-koordinator', 'daftar-dosen'],
       },
       {
         id: 'akun',
@@ -307,12 +337,16 @@ export function groupMenu(role, items, opts = {}) {
     }
 
     if (matchedItems.length > 0) {
+      const labelOverrides = groupDef.labelOverrides || {};
       groups.push({
         id: groupDef.id,
         label: groupDef.label,
         defaultOpen: Boolean(groupDef.defaultOpen),
         pendingKeys: groupDef.pendingKeys ? [...groupDef.pendingKeys] : [],
-        items: matchedItems,
+        items: matchedItems.map((item) => ({
+          ...item,
+          label: labelOverrides[item.id] || item.label,
+        })),
       });
     }
   }
