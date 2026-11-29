@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { ArrowRightCircle, BadgeCheck, RotateCcw, ShieldCheck, Users } from 'lucide-react';
+import { ArrowRightCircle, BadgeCheck, RotateCcw, ShieldCheck, Users, X } from 'lucide-react';
 import { flexRender } from '@tanstack/react-table';
 import {
   getCoreRowModel,
@@ -44,7 +44,7 @@ import { StatusBadge } from '@/components/shared/status-badge';
 import { LoadingState } from '@/components/shared/loading-state';
 import { EmptyState } from '@/components/shared/empty-state';
 import { useAuthStore } from '@/store/auth-store';
-import { kaprodiAPI, koordinatorAPI } from '@/lib/api';
+import { apiRequest, kaprodiAPI, koordinatorAPI } from '@/lib/api';
 import { TITLE_MAP } from '@/lib/constants';
 
 const TRACK_OPTIONS = [
@@ -63,6 +63,20 @@ function formatTrack(track) {
 }
 
 function getRepeatBadge(mahasiswa) {
+  if (mahasiswa.repeat_status === 'proposed') {
+    return {
+      status: 'waiting',
+      label: `Menunggu ACC Ulang ${formatTrack(mahasiswa.repeat_track)}`,
+    };
+  }
+
+  if (mahasiswa.repeat_status === 'rejected') {
+    return {
+      status: 'neutral',
+      label: `Usulan Ulang Ditolak`,
+    };
+  }
+
   if (mahasiswa.repeat_required && mahasiswa.repeat_track) {
     return {
       status: 'rejected',
@@ -168,11 +182,67 @@ const REKAP_COLUMNS = [
     meta: { label: 'Aksi' },
     enableGlobalFilter: false,
     cell: ({ row, table }) => {
-      const { clearRepeatStatus, isKaprodi, openDialog, saving } = table.options.meta;
-      if (!isKaprodi) return null;
+      const { clearRepeatStatus, decideRepeat, isKaprodi, isKoordinator, openDialog, saving } = table.options.meta;
+      if (!isKaprodi && !isKoordinator) return null;
+
+      const status = row.original.repeat_status;
+
+      // Koordinator hanya mengusulkan; keputusan tetap di kaprodi.
+      if (isKoordinator) {
+        if (status === 'proposed') {
+          return (
+            <div className="flex justify-end">
+              <StatusBadge status="waiting" label="Menunggu kaprodi" />
+            </div>
+          );
+        }
+        if (row.original.repeat_required) {
+          return (
+            <div className="flex justify-end">
+              <StatusBadge status="rejected" label="Sudah disetujui" />
+            </div>
+          );
+        }
+        return (
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => openDialog('repeat', row.original)}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Usulkan Ulang</span>
+            </Button>
+          </div>
+        );
+      }
 
       return (
         <div className="flex flex-wrap justify-end gap-2">
+          {status === 'proposed' && (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => decideRepeat(row.original, 'approve')}
+                disabled={saving}
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>Setujui</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => decideRepeat(row.original, 'reject')}
+                disabled={saving}
+              >
+                <X className="h-3.5 w-3.5" />
+                <span>Tolak</span>
+              </Button>
+            </>
+          )}
           <Button
             type="button"
             size="sm"
@@ -233,6 +303,7 @@ export default function RekapMahasiswaPage() {
   const [saving, setSaving] = useState(false);
 
   const isKaprodi = role === 'kaprodi';
+  const isKoordinator = role === 'koordinator';
 
   const pageTitle = useMemo(() => {
     if (isKaprodi) return 'Rekap & Validasi Akhir Mahasiswa';
@@ -303,6 +374,33 @@ export default function RekapMahasiswaPage() {
       return;
     }
 
+    // Koordinator hanya mengirim usulan; kaprodi yang memutuskan.
+    if (dialogMode === 'repeat' && isKoordinator) {
+      setSaving(true);
+      try {
+        const res = await apiRequest('/api/koordinator/mahasiswa/repeat-proposal', {
+          method: 'PATCH',
+          body: JSON.stringify({
+            mahasiswa_id: selectedMahasiswa.id,
+            repeat_track: selectedTrack,
+            note: conversionNote,
+          }),
+        });
+        if (!res.ok) {
+          toast.error(res.error || 'Gagal mengirim usulan');
+          return;
+        }
+        toast.success(res.data?.message || 'Usulan dikirim ke kaprodi');
+        resetDialogState();
+        await loadData();
+      } catch {
+        toast.error('Terjadi kesalahan jaringan');
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
     if (dialogMode === 'conversion') {
       if (selectedMahasiswa.jalur !== 'rpl') {
         toast.error('Konversi hanya berlaku untuk mahasiswa RPL');
@@ -358,6 +456,27 @@ export default function RekapMahasiswaPage() {
     }
   };
 
+  /** Keputusan kaprodi atas usulan mengulang dari koordinator. */
+  const decideRepeat = async (mahasiswa, decision) => {
+    setSaving(true);
+    try {
+      const res = await apiRequest('/api/kaprodi/mahasiswa/repeat-decision', {
+        method: 'PATCH',
+        body: JSON.stringify({ mahasiswa_id: mahasiswa.id, decision }),
+      });
+      if (!res.ok) {
+        toast.error(res.error || 'Gagal menyimpan keputusan');
+        return;
+      }
+      toast.success(res.data?.message || 'Keputusan tersimpan');
+      await loadData();
+    } catch {
+      toast.error('Terjadi kesalahan jaringan');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const clearRepeatStatus = async (mahasiswa) => {
     setSaving(true);
     try {
@@ -381,12 +500,14 @@ export default function RekapMahasiswaPage() {
 
   const table = useReactTable({
     data: list,
-    columns: isKaprodi ? REKAP_COLUMNS : REKAP_COLUMNS.filter((column) => column.id !== 'actions'),
+    columns: isKaprodi || isKoordinator
+      ? REKAP_COLUMNS
+      : REKAP_COLUMNS.filter((column) => column.id !== 'actions'),
     state: { globalFilter: search },
     onGlobalFilterChange: setSearch,
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
-    meta: { clearRepeatStatus, isKaprodi, openDialog, saving },
+    meta: { clearRepeatStatus, decideRepeat, isKaprodi, isKoordinator, openDialog, saving },
   });
 
   if (loading) {
@@ -509,7 +630,9 @@ export default function RekapMahasiswaPage() {
           <DialogHeader>
             <DialogTitle>
               {dialogMode === 'repeat'
-                ? 'Set Wajib Ulang'
+                ? isKoordinator
+                  ? 'Usulkan Wajib Ulang'
+                  : 'Set Wajib Ulang'
                 : dialogMode === 'conversion'
                   ? 'Konversi Track RPL'
                   : 'Set Izin Lanjut'}
@@ -524,7 +647,9 @@ export default function RekapMahasiswaPage() {
           <div className="space-y-4">
             <p className="text-sm text-[var(--text-muted)]">
               {dialogMode === 'repeat'
-                ? 'Mahasiswa akan dikunci hanya ke track ulang ini sampai dinyatakan selesai.'
+                ? isKoordinator
+                  ? 'Usulan akan dikirim ke kaprodi. Mahasiswa baru terkunci ke track ulang setelah usulan disetujui.'
+                  : 'Mahasiswa akan dikunci hanya ke track ulang ini sampai dinyatakan selesai.'
                 : dialogMode === 'conversion'
                   ? 'Track yang dikonversi akan dicatat sebagai selesai, sehingga mahasiswa RPL bisa mengambil track berikutnya dan tidak bisa memilih track ini lagi.'
                   : 'Mahasiswa akan diizinkan mengambil track ini setelah repeat selesai, tetapi tetap harus menunggu periodenya aktif.'}
@@ -563,6 +688,20 @@ export default function RekapMahasiswaPage() {
                   />
                 )}
               </Field>
+            ) : isKoordinator && dialogMode === 'repeat' ? (
+              <Field label="Alasan Usulan (Opsional)" hint="Tercatat untuk kaprodi saat memutuskan.">
+                {(a11y) => (
+                  <Textarea
+                    {...a11y}
+                    name="repeat_note"
+                    value={conversionNote}
+                    onChange={(event) => setConversionNote(event.target.value)}
+                    placeholder="Contoh: tidak lulus Proyek 3, perlu mengulang semester ini"
+                    rows={3}
+                    className="bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-strong)]"
+                  />
+                )}
+              </Field>
             ) : null}
           </div>
 
@@ -571,7 +710,7 @@ export default function RekapMahasiswaPage() {
               Batal
             </Button>
             <Button type="button" onClick={submitRepeatAction} disabled={saving}>
-              {saving ? 'Menyimpan...' : 'Simpan'}
+              {saving ? 'Menyimpan...' : isKoordinator && dialogMode === 'repeat' ? 'Kirim Usulan' : 'Simpan'}
             </Button>
           </DialogFooter>
         </DialogContent>
