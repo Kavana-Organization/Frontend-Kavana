@@ -152,4 +152,36 @@ test.describe('Landing page', () => {
     const mainContainer = page.locator('main.max-w-\\[72ch\\]');
     await expect(mainContainer).toBeVisible();
   });
+
+  test('Teal Treasury interactive widgets: 3D hero dashboard tabs, eligibility simulator slider, cohort stepper, and giant wordmark', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    // 1. Hero 3D bezel dashboard interactive views
+    const heroDash = page.getByTestId('ttl-hero-dashboard');
+    await expect(heroDash).toBeVisible();
+    await expect(heroDash).toContainText(/Ringkasan Progres Bimbingan/i);
+
+    await heroDash.getByRole('button', { name: /Simulasi Logbook/i }).first().click();
+    await expect(heroDash).toContainText(/Simulasi Pengajuan & Persetujuan Logbook/i);
+
+    await heroDash.getByRole('button', { name: /Riwayat Aktivitas/i }).first().click();
+    await expect(heroDash).toContainText(/Riwayat Aktivitas Akademik/i);
+
+    // 2. Simulator Kelayakan Sidang inside #alur
+    const simulator = page.getByTestId('ttl-eligibility-simulator');
+    await expect(simulator).toBeVisible();
+    await expect(simulator).toContainText(/8 Sesi Tercatat/i);
+
+    // 3. Cohort comparison stepper inside #luaran
+    const stepper = page.getByTestId('ttl-cohort-stepper');
+    await expect(stepper).toBeVisible();
+    await expect(stepper.locator('output')).toHaveText('6');
+    await stepper.getByRole('button', { name: /Tambah jumlah kelompok/i }).click();
+    await expect(stepper.locator('output')).toHaveText('7');
+
+    // 4. Giant rising footer wordmark KAVANA
+    await expect(page.getByTestId('ttl-footer-wordmark')).toContainText('KAVANA');
+  });
 });
