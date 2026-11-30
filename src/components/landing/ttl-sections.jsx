@@ -13,6 +13,7 @@ import {
   useSeen,
   useTween,
 } from '@/components/landing/teal-treasury-styles';
+import Timeline from '@/components/ui/timeline';
 import { CAMPUS_CONTACT, LANDING_CONTENT } from '@/lib/constants';
 
 const TOTAL_DOTS = 160;
@@ -33,42 +34,43 @@ export function TtlPipelineCoverageSection({ reduced }) {
   const fillPct = ((sessions - 1) / (MAX_SIMULASI_SESI - 1)) * 100;
 
   return (
-    <section id="alur" className="ttl-sec ttl-cov" data-sec="alur">
-      <div className="ttl-wrap">
+    <section id="alur" className="ttl-cov" data-sec="alur">
+      <div className="ttl-wrap" style={{ paddingTop: '88px', paddingBottom: '24px' }}>
         <div className="ttl-label">Alur Akademik & Standar Kelayakan</div>
         <h2 className="ttl-h2 ttl-cov-title" style={{ marginTop: '10px' }} data-ttl-rise>
           <Marked text="Satu Rangkaian Proses Akademik yang *Terukur*" />
         </h2>
-        <p className="ttl-fine" style={{ fontSize: '15px', maxWidth: '720px', marginTop: '12px' }} data-ttl-rise>
-          Delapan tahapan akademik terintegrasi dengan pembagian wewenang yang jelas antara Mahasiswa, Dosen Pembimbing, Dosen Penguji, dan Pengelola Program Studi.
+        <p
+          className="ttl-fine"
+          style={{ fontSize: '15px', maxWidth: '720px', marginTop: '12px' }}
+          data-ttl-rise
+        >
+          Gulir halaman untuk menelusuri 8 tahapan akademik terintegrasi dari pendaftaran awal hingga revisi pascasidang dengan pembagian peran yang tegas.
         </p>
+      </div>
 
-        {/* 8 Academic Pipeline Stages (Required by tests/ui/landing.spec.js) */}
-        <div className="ttl-pipe-grid">
-          {LANDING_CONTENT.pipeline.map((item, index) => (
-            <div key={item.stage} className="ttl-pipe-card" data-ttl-rise>
-              <div>
-                <div className="ttl-pipe-top">
-                  <span className="ttl-pipe-num">{index + 1}</span>
-                  <span className="ttl-pipe-tag">Tahap {index + 1}</span>
-                </div>
-                <h3 className="ttl-h3" style={{ fontSize: '16px' }}>
-                  {item.stage}
-                </h3>
-                <p className="ttl-fine" style={{ marginTop: '6px' }}>
-                  {item.desc}
-                </p>
-              </div>
-              <div className="ttl-pipe-foot">
-                <small>Peran Pelaksana</small>
-                <span>{item.role}</span>
-              </div>
-            </div>
-          ))}
-        </div>
+      {/* Horizontal Scroll-Pinned Academic Pipeline Timeline (Hyperiux Vault / 21st.dev) */}
+      <Timeline
+        title="8 Tahap Akademik"
+        periodLabel="Tahap 01 — 08 · Kurikulum D4TI ULBI"
+        textColor="var(--ttl-ink)"
+        mutedTextColor="var(--ttl-muted)"
+        activeColor="var(--ttl-gold)"
+        backgroundColor="var(--ttl-page)"
+        imageUrl="/landing/mahasiswa.png"
+        imageAlt="Tampilan antarmuka portal mahasiswa Kavana menunjukkan ringkasan bimbingan dan alur akademik"
+        duration={1.2}
+      />
 
-        {/* Interactive Session Eligibility Simulator (Adapted from Coverage Calculator) */}
-        <div className="ttl-cov-calc" ref={calcRef} data-ttl-rise data-testid="ttl-eligibility-simulator">
+      {/* Interactive Session Eligibility Simulator */}
+      <div className="ttl-wrap" style={{ paddingTop: '36px', paddingBottom: '96px' }}>
+        <div
+          className="ttl-cov-calc"
+          ref={calcRef}
+          data-ttl-rise
+          data-testid="ttl-eligibility-simulator"
+          style={{ marginTop: 0 }}
+        >
           <div className="ttl-cov-ctl">
             <div className="ttl-k">Simulator Pemenuhan Syarat Logbook Bimbingan</div>
             <div className="ttl-cov-dep">{sessions} Sesi Tercatat</div>
