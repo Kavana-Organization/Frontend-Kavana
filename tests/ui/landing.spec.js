@@ -185,12 +185,11 @@ test.describe('Landing page', () => {
     await expect(page.getByTestId('ttl-footer-wordmark')).toContainText('KAVANA');
   });
 
-  test('mobile-first layout keeps navbar single-line and all 8 pipeline stages within viewport bounds', async ({
+  test('horizontal pinned timeline prevents card overlap on desktop and navbar/edge clipping on mobile', async ({
     page,
   }) => {
     await page.goto('/');
 
-    const viewport = page.viewportSize();
     const navLogin = page.locator('.ttl-nav-login').first();
     await expect(navLogin).toBeVisible();
     const loginBox = await navLogin.boundingBox();
@@ -198,32 +197,37 @@ test.describe('Landing page', () => {
     // Single-line pill height check (never wraps to 2 lines)
     expect(loginBox.height).toBeLessThanOrEqual(44);
 
-    if (viewport && viewport.width < 640) {
-      const pipelineSection = page.locator('#alur');
-      const stagesInOrder = [
-        /registrasi/i,
-        /track/i,
-        /proposal/i,
-        /validasi/i,
-        /bimbingan 8 sesi/i,
-        /laporan/i,
-        /sidang/i,
-        /revisi/i,
-      ];
+    const pipelineSection = page.locator('#alur');
+    await pipelineSection.scrollIntoViewIfNeeded();
 
-      let prevDocY = -1;
-      for (const stagePattern of stagesInOrder) {
-        const heading = pipelineSection.getByRole('heading', { name: stagePattern });
-        await heading.scrollIntoViewIfNeeded();
-        const box = await heading.boundingBox();
-        const scrollY = await page.evaluate(() => window.scrollY);
-        expect(box).not.toBeNull();
-        expect(box.x).toBeGreaterThanOrEqual(0);
-        expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
-        const docY = box.y + scrollY;
-        expect(docY).toBeGreaterThan(prevDocY);
-        prevDocY = docY;
-      }
+    // Verify top row items never overlap horizontally
+    const topStages = [/registrasi/i, /proposal/i, /bimbingan 8 sesi/i, /sidang/i];
+    let prevTopRight = -Infinity;
+    for (const stagePattern of topStages) {
+      const heading = pipelineSection.getByRole('heading', { name: stagePattern });
+      const box = await heading.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box.x).toBeGreaterThanOrEqual(prevTopRight);
+      prevTopRight = box.x + box.width;
     }
+
+    // Verify bottom row items never overlap horizontally
+    const bottomStages = [/track/i, /validasi/i, /laporan/i, /revisi/i];
+    let prevBottomRight = -Infinity;
+    for (const stagePattern of bottomStages) {
+      const heading = pipelineSection.getByRole('heading', { name: stagePattern });
+      const box = await heading.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box.x).toBeGreaterThanOrEqual(prevBottomRight);
+      prevBottomRight = box.x + box.width;
+    }
+
+    // Verify sticky timeline container sits strictly below sticky navbar (never clipped by header)
+    const navBox = await page.locator('header.ttl-nav').boundingBox();
+    const tahap01Badge = pipelineSection.getByText(/Tahap 01/i).first();
+    const badgeBox = await tahap01Badge.boundingBox();
+    expect(navBox).not.toBeNull();
+    expect(badgeBox).not.toBeNull();
+    expect(badgeBox.y).toBeGreaterThanOrEqual(navBox.y + navBox.height - 1);
   });
 });
