@@ -198,9 +198,12 @@ test.describe('Landing page', () => {
     expect(loginBox.height).toBeLessThanOrEqual(44);
 
     const pipelineSection = page.locator('#alur');
-    await pipelineSection.scrollIntoViewIfNeeded();
+    // Jump instantly to #alur top so smooth-scroll animation does not shift scrub x mid-measurement
+    await pipelineSection.evaluate((el) => {
+      window.scrollTo({ top: el.offsetTop, behavior: 'instant' });
+    });
 
-    // Verify top row items never overlap horizontally
+    // Verify top row items never overlap horizontally (measured at the same scroll frame)
     const topStages = [/registrasi/i, /proposal/i, /bimbingan 8 sesi/i, /sidang/i];
     let prevTopRight = -Infinity;
     for (const stagePattern of topStages) {

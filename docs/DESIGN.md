@@ -7,7 +7,7 @@ Dasar keputusan: `docs/UIUX_RESEARCH.md` (pedoman GOV.UK, W3C, Carbon, Fluent, d
 riset dasbor akademik). Setiap aturan di bawah yang berasal dari rujukan diberi
 penanda nomor temuan (T-1 sampai T-6).
 
-Status: **draft arah**, menunggu persetujuan pemilik produk sebelum implementasi.
+Status: **Aktif — Terimplementasi (30 Nov 2026)**, selaras dengan sistem desain Landing Page Editorial (`KAVANA_TTL_PALETTE`), Horizontal GSAP `<Timeline />`, Gerbang Autentikasi Terpadu (`AuthEditorialShell`), dan Dashboard Operasional 7 Peran.
 
 ---
 
@@ -83,8 +83,7 @@ Catatan T-2: dasbor operasional (dosen, mahasiswa, admin) berbeda dari dasbor
 analitis (koordinator, kaprodi). Yang operasional menampilkan antrean dan status;
 yang analitis boleh memakai maksimal dua grafik.
 
-Landing publik memakai **ENERGY 2 / RHYTHM 2 / MOTION 2** karena tugasnya berbeda:
-menjelaskan produk kepada orang luar.
+Landing publik (`/`) dan gerbang autentikasi (`/login`, `/register`, `/forgot-password`) memakai **ENERGY 2 / RHYTHM 2 / MOTION 2** melalui **Kavana Editorial Academic System (`KAVANA_TTL_PALETTE`)**: kanvas *Cool Slate* (`hsl(210 33% 98%)`), permukaan kertas putih (`hsl(0 0% 100%)`), blok kontras *ULBI Deep Navy* (`hsl(215 38% 14%)`), sorotan *Sky-Sapphire* (`hsl(213 65% 36%)`), status tervalidasi *Academic Emerald* (`hsl(158 52% 30%)`), **0% warna kuning/emas/krem hangat**, tombol utama berbentuk pill (`rounded-full`), interactive hero bezel, serta 2-baris horizontal scroll-pinned GSAP `<Timeline />` (`src/components/ui/timeline.jsx`) untuk 8 tahapan akademik.
 
 ---
 
@@ -123,20 +122,21 @@ Yang **tidak** dipakai, beserta alasannya:
 
 ## 5. Palet
 
-Rasio 60/30/10: netral kertas, netral tinta, aksen.
+Rasio 60/30/10: netral permukaan (*Cool Slate / Paper*), tinta kontras tinggi (*ULBI Deep Navy*), dan aksen terarah (*Sky-Sapphire & Academic Emerald*). Seluruh halaman publik (`/`) dan autentikasi (`/login`, `/register`, `/forgot-password`) menetapkan kebijakan **0% warna kuning/emas/krem hangat** dan **0% warna ungu/violet**.
 
-| Peran | Nilai (light) | Nilai (dark) | Dipakai untuk |
+| Peran | Nilai Light (`KAVANA_TTL_PALETTE` / App) | Nilai Dark | Dipakai untuk |
 |---|---|---|---|
-| Kertas (latar halaman) | `#F7F6F3` | `#12161C` | Latar |
-| Kertas terangkat (panel) | `#FFFFFF` | `#1A2028` | Tabel, panel, form |
-| Tinta (teks utama) | `#141C26` | `#E8EBEF` | Judul, angka penting |
-| Tinta lembut (teks sekunder) | `#4A5563` | `#9AA5B4` | Label, keterangan |
-| Garis | `#DCD8D0` | `#2B333D` | Pemisah, batas tabel |
-| Tinta aksi (tombol utama) | `#1B2A3D` | `#E8EBEF` | Tombol utama |
-| Aksen "penanda" | `#B4551F` (ochre) | `#E08A4E` | Butuh tindakan, tenggat, sorotan antrean |
-| Sukses | `#2F6B4F` | `#6FBF95` | Disetujui, selesai |
-| Peringatan | `#8A6A00` | `#D9B24C` | Menunggu, hampir tenggat |
-| Bahaya | `#A3271F` | `#E4796F` | Ditolak, gagal, hapus |
+| Kanvas halaman (`--ttl-page` / `--surface-page`) | `hsl(210 33% 98%)` | `hsl(216 22% 9%)` | Latar halaman publik, auth, & workspace |
+| Permukaan terangkat (`--ttl-paper` / `--surface-raised`) | `hsl(0 0% 100%)` | `hsl(216 21% 13%)` | Kartu form auth, navbar, tabel, panel |
+| Blok kontras gelap (`--ttl-deep`) | `hsl(215 38% 14%)` | `hsl(216 24% 7%)` | Panel showcase auth, blok `#luaran`, kartu Dial & Resource |
+| Tinta utama (`--ttl-ink` / `--text-strong`) | `hsl(215 32% 12%)` | `hsl(214 17% 92%)` | Judul, label input, angka penting |
+| Tinta sekunder (`--ttl-muted` / `--text-muted`) | `hsl(215 16% 38%)` | `hsl(215 12% 60%)` | Keterangan tahapan, metadata, teks bantuan |
+| Garis struktural (`--ttl-rule` / `--line`) | `hsl(214 24% 88%)` | `hsl(214 17% 21%)` | Pemisah `1px`, batas kartu & input |
+| Tinta aksi primer (`--ttl-accent` / `--accent`) | `hsl(213 45% 22%)` | `hsl(210 25% 82%)` | Tombol utama (pill di publik/auth, `rounded-lg` di dashboard) |
+| Sorotan editorial (`--ttl-gold` / `--status-info`) | `hsl(213 65% 36%)` | `hsl(204 82% 72%)` | Kata kunci berpenanda, garis progres `<Timeline />`, fokus |
+| Sukses (`--ttl-good` / `--status-success`) | `hsl(158 52% 30%)` | `hsl(148 38% 59%)` | `ACC`, tanda tangan QR valid, syarat 8 sesi terpenuhi |
+| Peringatan (`--status-warning`, khusus status dashboard) | `hsl(46 100% 27%)` | `hsl(43 64% 57%)` | Status antrean `Menunggu` / `Revisi` di dashboard internal |
+| Bahaya (`--status-danger`) | `hsl(4 68% 38%)` | `hsl(5 67% 66%)` | `Ditolak`, galat validasi form, aksi hapus |
 
 Aturan pakai:
 - Aksen tidak dipakai untuk tombol utama. Tombol utama memakai tinta, supaya aksen
@@ -152,15 +152,12 @@ Aturan pakai:
 
 ## 6. Tipografi
 
-Batasan dari T-6: serif bukan faktor keterbacaan yang terbukti, tetapi familiaritas
-berpengaruh. Karena itu serif **hanya** dipakai di tempat teks dibaca sebagai
-dokumen, bukan di tempat tabel dan form dipindai setiap hari.
+Seluruh antarmuka publik, autentikasi, dan dashboard operasional menggunakan keluarga font terpadu yang di-host lokal via `next/font/google` (`src/app/layout.js`):
 
 | Peran | Font | Alasan |
 |---|---|---|
-| Judul di halaman publik dan dokumen (landing, panduan, luaran, laporan) | **Newsreader** (serif) | Memberi bobot institusional pada teks yang dibaca, bukan dipindai; T-6 |
-| Seluruh teks aplikasi: judul halaman, tabel, form, tombol | **Public Sans** | Familiar, netral, terbaca di 13-14px, konsisten untuk pengguna harian; T-6 |
-| Angka identitas (NPM, NIDN, tanggal, kredit sesi) | **JetBrains Mono** | Angka sejajar kolom dan tidak tertukar 0/O, 1/l; praktik Carbon dan Fluent |
+| Judul editorial halaman publik (landing, panduan, luaran), form autentikasi, & seluruh teks aplikasi | **Public Sans** (`400`, `500`, `600`, `700`) | Familiar, netral, tinggi huruf-x besar, nyaman untuk kata majemuk bahasa Indonesia dan pemindaian tabel harian; T-6 |
+| Angka identitas (NPM, NIDN, OTP 6 digit, tanggal, metrik sesi `7/8`) | **JetBrains Mono** (`400`, `500`, `600`) | Angka sejajar kolom (`tabular-nums`) dan tidak tertukar `0/O`, `1/l`; praktik Carbon dan Fluent |
 
 Aturan:
 - Skala terbatas: 12, 13, 14, 16, 20, 26, 34 px. Tidak ada ukuran di luar skala.

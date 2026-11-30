@@ -1,7 +1,6 @@
 # Rencana Perombakan UI/UX Kavana
 
-Status: **rencana, belum ada implementasi**. Tidak ada satu pun komponen aplikasi
-yang diubah. Dokumen arah desain ada di `docs/DESIGN.md`.
+Status: **Terimplementasi Penuh (Diperbarui 30 Nov 2026)** — mencakup Dashboard 7 Peran, Landing Page Editorial (`KAVANA_TTL_PALETTE` + Horizontal GSAP `<Timeline />`), dan Penyelarasan Halaman Autentikasi (`/login`, `/register`, `/forgot-password` via `AuthEditorialShell`). Dokumen arah desain aktif ada di `docs/DESIGN.md` dan `Docs-Kavana/Frontend-Kavana/specs/2026-11-30-teal-treasury-landing-design.md`.
 
 Tanggal: 2026-11-24
 Basis dokumen: `docs/UIUX_RESEARCH.md` (pedoman GOV.UK, W3C, IBM Carbon, Microsoft
