@@ -407,12 +407,12 @@ export function TtlRoleStageSection({ featIndex, buckets, colors, reduced }) {
             Pratinjau Antarmuka Berdasarkan Peran
           </div>
           <Tabs defaultValue="mahasiswa" className="w-full">
-            <TabsList className="h-auto p-1 bg-[var(--ttl-page)] border border-[var(--ttl-rule)]">
+            <TabsList className="grid h-auto w-full grid-cols-3 border border-[var(--ttl-rule)] bg-[var(--ttl-page)] p-1 sm:inline-flex sm:w-auto">
               {LANDING_CONTENT.roleTabs.map((tab) => (
                 <TabsTrigger
                   key={tab.id}
                   value={tab.id}
-                  className="px-4 py-2 text-sm font-semibold data-[state=active]:bg-[var(--ttl-accent)] data-[state=active]:text-[var(--ttl-accent-ink)]"
+                  className="px-2 py-2 text-xs font-semibold sm:px-4 sm:text-sm data-[state=active]:bg-[var(--ttl-accent)] data-[state=active]:text-[var(--ttl-accent-ink)]"
                 >
                   {tab.label}
                 </TabsTrigger>
@@ -436,10 +436,10 @@ export function TtlRoleStageSection({ featIndex, buckets, colors, reduced }) {
 
                   <div>
                     <span className="ttl-pipe-tag">Peran {tab.label}</span>
-                    <h3 className="ttl-h3" style={{ fontSize: '22px', marginTop: '10px' }}>
+                    <h3 className="ttl-h3" style={{ fontSize: '20px', marginTop: '10px' }}>
                       {tab.title}
                     </h3>
-                    <div className="ttl-k" style={{ marginTop: '18px' }}>
+                    <div className="ttl-k" style={{ marginTop: '16px' }}>
                       Kemampuan Utama
                     </div>
                     <ul className="ttl-role-caps">
@@ -452,8 +452,8 @@ export function TtlRoleStageSection({ featIndex, buckets, colors, reduced }) {
                         </li>
                       ))}
                     </ul>
-                    <div style={{ marginTop: '22px' }}>
-                      <Link href="/login" className="ttl-btn ttl-btn-dark ttl-btn-sm">
+                    <div style={{ marginTop: '20px' }}>
+                      <Link href="/login" className="ttl-btn ttl-btn-dark ttl-btn-sm w-full sm:w-auto">
                         Masuk ke Portal {tab.label}
                         <Icon d={I.arrow} size={14} />
                       </Link>

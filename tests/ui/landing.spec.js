@@ -184,4 +184,46 @@ test.describe('Landing page', () => {
     // 4. Giant rising footer wordmark KAVANA
     await expect(page.getByTestId('ttl-footer-wordmark')).toContainText('KAVANA');
   });
+
+  test('mobile-first layout keeps navbar single-line and all 8 pipeline stages within viewport bounds', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    const viewport = page.viewportSize();
+    const navLogin = page.locator('.ttl-nav-login').first();
+    await expect(navLogin).toBeVisible();
+    const loginBox = await navLogin.boundingBox();
+    expect(loginBox).not.toBeNull();
+    // Single-line pill height check (never wraps to 2 lines)
+    expect(loginBox.height).toBeLessThanOrEqual(44);
+
+    if (viewport && viewport.width < 640) {
+      const pipelineSection = page.locator('#alur');
+      const stagesInOrder = [
+        /registrasi/i,
+        /track/i,
+        /proposal/i,
+        /validasi/i,
+        /bimbingan 8 sesi/i,
+        /laporan/i,
+        /sidang/i,
+        /revisi/i,
+      ];
+
+      let prevDocY = -1;
+      for (const stagePattern of stagesInOrder) {
+        const heading = pipelineSection.getByRole('heading', { name: stagePattern });
+        await heading.scrollIntoViewIfNeeded();
+        const box = await heading.boundingBox();
+        const scrollY = await page.evaluate(() => window.scrollY);
+        expect(box).not.toBeNull();
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+        const docY = box.y + scrollY;
+        expect(docY).toBeGreaterThan(prevDocY);
+        prevDocY = docY;
+      }
+    }
+  });
 });

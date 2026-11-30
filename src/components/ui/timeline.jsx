@@ -1,4 +1,4 @@
-// Built using Hyperiux Vault: https://vault.hyperiux.com — Adapted for Kavana D4TI ULBI
+// Built using Hyperiux Vault: https://vault.hyperiux.com — Mobile-First Adaptation for Kavana D4TI ULBI
 'use client';
 
 import {
@@ -141,7 +141,7 @@ export const bottomJourneyData = [
   },
 ];
 
-const allJourneyItems = [...topJourneyData, ...bottomJourneyData].sort(
+export const allJourneyItems = [...topJourneyData, ...bottomJourneyData].sort(
   (a, b) => a.stepNumber - b.stepNumber
 );
 
@@ -177,185 +177,181 @@ export default function Timeline({
   useGSAP(
     () => {
       const section = sectionRef.current;
-
-      if (!section) return;
-
-      const isMobile = window.innerWidth < 600;
-      const slidePercent = isMobile ? -60 : -64;
-      const lineWidth = isMobile ? '72%' : '98%';
-      const lineStart = isMobile ? 'top 30%' : 'top 25%';
-      const slideEnd = isMobile ? '84% 50%' : '92% bottom';
-      const lineEnd = isMobile ? '82% 50%' : '92% bottom';
-
-      const tl = gsap.timeline({
-        scrollTrigger: {
-          trigger: section,
-          start: 'top top',
-          end: slideEnd,
-          scrub: true,
-        },
-        defaults: {
-          ease: 'none',
-        },
-      });
-
-      tl.fromTo(
-        wholeSliderRef.current,
-        { xPercent: 0 },
-        { xPercent: slidePercent }
-      );
-
-      if (reducedMotion) {
-        gsap.set('.journey-line', { width: lineWidth });
-        return;
-      }
-
-      gsap.to('.journey-line', {
-        width: lineWidth,
-        ease: 'none',
-        scrollTrigger: {
-          trigger: section,
-          start: lineStart,
-          end: lineEnd,
-          scrub: true,
-        },
-      });
-    },
-    { dependencies: [reducedMotion], scope: sectionRef }
-  );
-
-  useGSAP(
-    () => {
-      const section = sectionRef.current;
-
       if (!section) return;
 
       const items = allJourneyItems;
+      const mm = gsap.matchMedia();
 
-      if (reducedMotion) {
-        items.forEach((item) => {
-          gsap.set(`.jl-${item.id}`, { scaleY: 1 });
-          gsap.set(`.jd-${item.id}`, { scale: 1 });
-          gsap.set(`.title-${item.id}`, { opacity: 1, clearProps: 'transform' });
-          gsap.set(`.description-${item.id}`, {
-            opacity: 1,
-            clearProps: 'transform',
-          });
-        });
-        return;
-      }
+      // Desktop (>= 1024px): Horizontal scroll-pinned GSAP ScrollTrigger + SplitText timeline
+      mm.add('(min-width: 1024px)', () => {
+        const slidePercent = -56;
+        const lineWidth = '98%';
 
-      items.forEach((item) => {
-        gsap.set(`.jl-${item.id}`, {
-          scaleY: 0,
-          transformOrigin: 'bottom bottom',
-        });
-        gsap.set(`.jd-${item.id}`, { scale: 0 });
-        gsap.set(`.title-${item.id}`, { opacity: 1 });
-        gsap.set(`.description-${item.id}`, { opacity: 1 });
-      });
-
-      const titleSplits = {};
-      const descriptionSplits = {};
-
-      items.forEach((item) => {
-        titleSplits[item.id] = new SplitText(`.title-${item.id}`, {
-          type: 'words, lines',
-          mask: 'lines',
-        });
-
-        descriptionSplits[item.id] = new SplitText(`.description-${item.id}`, {
-          type: 'words, lines',
-          mask: 'lines',
-        });
-      });
-
-      const createItemTimeline = (item, startPos, endPos) => {
-        const lineSelector = `.jl-${item.id}`;
-        const dotSelector = `.jd-${item.id}`;
-        const titleLines = titleSplits[item.id]?.lines || [];
-        const descriptionLines = descriptionSplits[item.id]?.lines || [];
-
-        const isTop = topJourneyData.some((topItem) => topItem.id === item.id);
-
-        if (!isTop) {
-          gsap.set(lineSelector, { transformOrigin: 'top top' });
-        }
-
-        const timeline = gsap.timeline({
+        const tl = gsap.timeline({
           scrollTrigger: {
             trigger: section,
-            start: `${startPos}% 30%`,
-            end: `${endPos}% 50%`,
+            start: 'top 68px',
+            end: '92% bottom',
+            scrub: true,
+          },
+          defaults: {
+            ease: 'none',
+          },
+        });
+
+        tl.fromTo(
+          wholeSliderRef.current,
+          { xPercent: 0 },
+          { xPercent: slidePercent }
+        );
+
+        if (reducedMotion) {
+          gsap.set('.journey-line', { width: lineWidth });
+          items.forEach((item) => {
+            gsap.set(`.jl-${item.id}`, { scaleY: 1 });
+            gsap.set(`.jd-${item.id}`, { scale: 1 });
+            gsap.set(`.title-${item.id}`, { opacity: 1, clearProps: 'transform' });
+            gsap.set(`.description-${item.id}`, {
+              opacity: 1,
+              clearProps: 'transform',
+            });
+          });
+          return () => {};
+        }
+
+        gsap.to('.journey-line', {
+          width: lineWidth,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: section,
+            start: 'top 25%',
+            end: '92% bottom',
             scrub: true,
           },
         });
 
-        timeline
-          .to(lineSelector, {
-            scaleY: 1,
-            duration: normalizedDuration * 0.4,
-          })
-          .to(
-            dotSelector,
-            {
-              scale: 1,
+        items.forEach((item) => {
+          const isTop = item.stepNumber % 2 === 1;
+          gsap.set(`.jl-${item.id}`, {
+            scaleY: 0,
+            transformOrigin: isTop ? 'bottom bottom' : 'top top',
+          });
+          gsap.set(`.jd-${item.id}`, { scale: 0 });
+          gsap.set(`.title-${item.id}`, { opacity: 1 });
+          gsap.set(`.description-${item.id}`, { opacity: 1 });
+        });
+
+        const titleSplits = {};
+        const descriptionSplits = {};
+
+        items.forEach((item) => {
+          titleSplits[item.id] = new SplitText(`.title-${item.id}`, {
+            type: 'words, lines',
+            mask: 'lines',
+          });
+
+          descriptionSplits[item.id] = new SplitText(`.description-${item.id}`, {
+            type: 'words, lines',
+            mask: 'lines',
+          });
+        });
+
+        const positions = [
+          [4, 20],
+          [12, 29],
+          [21, 38],
+          [30, 47],
+          [39, 56],
+          [48, 65],
+          [57, 74],
+          [66, 84],
+        ];
+
+        items.forEach((item, index) => {
+          const [startPos, endPos] = positions[index];
+          const lineSelector = `.jl-${item.id}`;
+          const dotSelector = `.jd-${item.id}`;
+          const titleLines = titleSplits[item.id]?.lines || [];
+          const descriptionLines = descriptionSplits[item.id]?.lines || [];
+
+          const itemTl = gsap.timeline({
+            scrollTrigger: {
+              trigger: section,
+              start: `${startPos}% 30%`,
+              end: `${endPos}% 50%`,
+              scrub: true,
+            },
+          });
+
+          itemTl
+            .to(lineSelector, {
+              scaleY: 1,
               duration: normalizedDuration * 0.4,
+            })
+            .to(
+              dotSelector,
+              {
+                scale: 1,
+                duration: normalizedDuration * 0.4,
+              },
+              '<'
+            )
+            .fromTo(
+              titleLines,
+              { y: 60 },
+              {
+                y: 0,
+                delay: -0.8 * normalizedDuration,
+                duration: normalizedDuration,
+                stagger: 0.02,
+                ease: 'power2.out',
+              }
+            )
+            .fromTo(
+              descriptionLines,
+              { y: 60 },
+              {
+                y: 0,
+                duration: normalizedDuration,
+                stagger: 0.02,
+                ease: 'power2.out',
+              },
+              '<'
+            );
+        });
+
+        return () => {
+          Object.values(titleSplits).forEach((split) => split?.revert?.());
+          Object.values(descriptionSplits).forEach((split) => split?.revert?.());
+        };
+      });
+
+      // Mobile & Tablet (< 1024px): Mobile-first sequential vertical timeline without horizontal clipping or SplitText distortion
+      mm.add('(max-width: 1023px)', () => {
+        gsap.set(wholeSliderRef.current, { clearProps: 'transform' });
+        items.forEach((item) => {
+          gsap.set(`.title-${item.id}`, { opacity: 1, clearProps: 'transform' });
+          gsap.set(`.description-${item.id}`, { opacity: 1, clearProps: 'transform' });
+        });
+
+        if (reducedMotion) return () => {};
+
+        gsap.fromTo(
+          '.mobile-journey-line',
+          { scaleY: 0 },
+          {
+            scaleY: 1,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: '.mobile-timeline-list',
+              start: 'top 80%',
+              end: 'bottom 60%',
+              scrub: 0.4,
             },
-            '<'
-          )
-          .fromTo(
-            titleLines,
-            { y: 100 },
-            {
-              y: 0,
-              delay: -0.8 * normalizedDuration,
-              duration: normalizedDuration,
-              stagger: 0.02,
-              ease: 'power2.out',
-            }
-          )
-          .fromTo(
-            descriptionLines,
-            { y: 100 },
-            {
-              y: 0,
-              duration: normalizedDuration,
-              stagger: 0.02,
-              ease: 'power2.out',
-            },
-            '<'
-          );
+          }
+        );
 
-        return timeline;
-      };
-
-      const positions =
-        window.innerWidth < 600
-          ? [
-              [18, 28],
-              [26, 36],
-              [34, 44],
-              [42, 52],
-              [50, 60],
-              [58, 68],
-              [66, 76],
-              [74, 84],
-            ]
-          : [
-              [5, 22],
-              [14, 31],
-              [23, 40],
-              [32, 49],
-              [41, 58],
-              [50, 67],
-              [59, 76],
-              [68, 85],
-            ];
-
-      items.forEach((item, index) => {
-        const [startPos, endPos] = positions[index];
-        createItemTimeline(item, startPos, endPos);
+        return () => {};
       });
 
       const handleResize = () => {
@@ -365,9 +361,8 @@ export default function Timeline({
       window.addEventListener('resize', handleResize);
 
       return () => {
-        Object.values(titleSplits).forEach((split) => split?.revert?.());
-        Object.values(descriptionSplits).forEach((split) => split?.revert?.());
         window.removeEventListener('resize', handleResize);
+        mm.revert();
       };
     },
     { dependencies: [normalizedDuration, reducedMotion], scope: sectionRef }
@@ -377,27 +372,29 @@ export default function Timeline({
     <div
       ref={sectionRef}
       data-testid="kavana-horizontal-timeline"
-      className="h-[210vw] max-[600px]:h-[420vh] w-full relative border-b border-[var(--ttl-rule)]"
+      className="relative w-full border-b border-[var(--ttl-rule)] py-4 lg:h-[215vw] lg:py-0"
       style={sectionStyle}
     >
-      <div className="h-screen w-full sticky top-0 pt-[7%] overflow-hidden max-[600px]:top-[4%]">
+      {/* Mobile-first normal flow (< 1024px); Sticky horizontal viewport below navbar on Desktop (>= 1024px) */}
+      <div className="w-full px-4 sm:px-6 lg:sticky lg:top-[68px] lg:flex lg:h-[calc(100svh-68px)] lg:items-center lg:overflow-hidden lg:px-0">
         <div
           ref={wholeSliderRef}
-          className="mr-[2vw] flex h-[34vw] w-[265vw] items-center gap-[4vw] px-[4vw] max-[600px]:h-[82vh] max-[600px]:w-[860vw] max-[600px]:px-[6vw]"
+          className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 lg:mx-0 lg:mr-[2vw] lg:h-[36vw] lg:max-h-[540px] lg:min-h-[430px] lg:w-[235vw] lg:max-w-none lg:flex-row lg:items-center lg:gap-[3.2vw] lg:px-[4vw]"
         >
           {/* Lead Visual Card in Kavana Theme */}
-          <div className="h-full w-[28vw] shrink-0 overflow-hidden rounded-xl border border-[var(--ttl-rule)] bg-[var(--ttl-paper)] p-3 shadow-sm flex flex-col justify-between max-[600px]:h-[62vw] max-[600px]:w-[82vw]">
-            <div className="flex items-center justify-between gap-2 px-1 pb-2">
+          <div className="flex w-full shrink-0 flex-col justify-between overflow-hidden rounded-xl border border-[var(--ttl-rule)] bg-[var(--ttl-paper)] p-3.5 shadow-sm lg:h-full lg:w-[27vw]">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-2.5">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ttl-gold)]">
-                <GraduationCap className="h-4 w-4" />
+                <GraduationCap className="h-4 w-4 shrink-0" />
                 <span>Peta Alur D4TI ULBI</span>
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--ttl-lilac)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ttl-lilac-ink)]">
-                <ShieldCheck className="h-3.5 w-3.5 text-[var(--ttl-good)]" />
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--ttl-good)]" />
                 8 Tahap Resmi
               </span>
             </div>
-            <div className="relative flex-1 overflow-hidden rounded-lg border border-[var(--ttl-rule)] bg-[var(--ttl-page)]">
+
+            <div className="relative h-48 w-full overflow-hidden rounded-lg border border-[var(--ttl-rule)] bg-[var(--ttl-page)] sm:h-60 lg:h-auto lg:flex-1">
               <img
                 src={imageUrl}
                 alt={imageAlt}
@@ -405,140 +402,132 @@ export default function Timeline({
                 className="h-full w-full object-cover object-left-top"
               />
             </div>
-            <div className="flex items-center justify-between pt-2 px-1 text-[11px] font-medium" style={mutedTextStyle}>
-              <span className="inline-flex items-center gap-1">
-                <CheckCircle2 className="h-3.5 w-3.5 text-[var(--ttl-good)]" />
+
+            <div
+              className="flex flex-wrap items-center justify-between gap-2 px-1 pt-2.5 text-xs font-medium"
+              style={mutedTextStyle}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--ttl-good)]" />
                 Syarat Sidang: Min. 8 Sesi ACC
               </span>
-              <span>Scroll untuk menelusuri &rarr;</span>
+              <span className="hidden lg:inline">Gulir untuk menelusuri &rarr;</span>
+              <span className="lg:hidden">{periodLabel}</span>
             </div>
           </div>
 
-          {/* Horizontal Timeline Track */}
-          <div className="relative h-full w-full">
-            <div className="w-full absolute left-0 top-[49%] -translate-y-1/2 flex items-center h-fit">
-              <div
-                className="h-[.8vw] max-[600px]:h-[2vw] max-[600px]:w-[2vw] w-[.8vw] rounded-full"
-                style={activeStyle}
-              />
-              <div
-                className="h-0.5 w-[0%] rounded-full journey-line"
-                style={activeStyle}
-              />
-              <div
-                className="h-[.8vw] max-[600px]:h-[2vw] max-[600px]:w-[2vw] w-[.8vw] rounded-full"
-                style={activeStyle}
-              />
+          {/* Timeline Track: Mobile-first Vertical Rail (< 640px) -> 2-Col Tablet Grid (640-1023px) -> Desktop 2-Row Horizontal Track (>= 1024px) */}
+          <div className="relative w-full lg:flex lg:h-full lg:flex-1 lg:items-center">
+            {/* Desktop Central Horizontal Line */}
+            <div className="pointer-events-none absolute left-0 top-1/2 hidden h-fit w-full -translate-y-1/2 items-center lg:flex">
+              <div className="h-2.5 w-2.5 shrink-0 rounded-full" style={activeStyle} />
+              <div className="journey-line h-0.5 w-[0%] rounded-full" style={activeStyle} />
+              <div className="h-2.5 w-2.5 shrink-0 rounded-full" style={activeStyle} />
             </div>
 
-            {/* Top Row Milestones (Tahap 1, 3, 5, 7) */}
-            <div className="flex h-1/2 w-full items-center justify-start gap-[.5vw]">
-              <div className="h-full w-[18%] pt-[1.5vw] max-[600px]:h-fit max-[600px]:pt-[4vw]">
-                <span className="inline-block rounded-full bg-[var(--ttl-lilac)] px-3 py-1 text-xs font-semibold text-[var(--ttl-gold)] mb-2">
+            {/* Desktop Intro Column */}
+            <div className="hidden lg:flex lg:h-full lg:w-[15vw] lg:shrink-0 lg:flex-col lg:justify-between lg:py-3 lg:pr-6">
+              <div>
+                <span className="mb-2 inline-block rounded-full bg-[var(--ttl-lilac)] px-3 py-1 text-xs font-semibold text-[var(--ttl-gold)]">
                   Kurikulum Resmi
                 </span>
-                <p className="w-[85%] text-[2.4vw] font-semibold tracking-tight leading-[1.02] max-[600px]:text-[7.2vw]">
+                <p className="text-[2vw] font-semibold leading-[1.06] tracking-tight">
                   {title}
                 </p>
               </div>
-
-              <div className="w-full flex h-full gap-x-[13vw] max-[600px]:gap-x-[36vw]">
-                {topJourneyData.map((item) => (
-                  <div
-                    key={`top-${item.id}`}
-                    className="relative h-full w-[28vw] px-[2.4vw] max-[600px]:flex max-[600px]:w-[72vw] max-[600px]:flex-col max-[600px]:px-[6vw]"
-                  >
-                    <div className="w-full absolute left-0 bottom-0 top-0 h-full pointer-events-none">
-                      <div
-                        className={`size-[.9vw] max-[600px]:size-[2.4vw] -translate-x-1/2 relative aspect-square rounded-full jd-${item.id}`}
-                        style={activeStyle}
-                      />
-                      <div
-                        className={`h-[92%] w-px origin-bottom rounded-full jl-${item.id}`}
-                        style={activeStyle}
-                      />
-                    </div>
-
-                    <div className="mt-[-0.5vw] space-y-[0.7vw] max-[600px]:mt-[-1vw]">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-full bg-[var(--ttl-lilac)] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ttl-gold)]">
-                          Tahap 0{item.stepNumber}
-                        </span>
-                        <span className="rounded-full border border-[var(--ttl-rule)] bg-[var(--ttl-paper)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ttl-ink)]">
-                          {item.role}
-                        </span>
-                      </div>
-                      <h3
-                        aria-label={item.stage}
-                        className={`title-${item.id} text-[2.1vw] font-semibold tracking-tight leading-tight max-[600px]:text-[5.8vw]`}
-                      >
-                        {item.stage}
-                      </h3>
-                      <p
-                        className={`description-${item.id} w-[92%] text-[1.15vw] leading-[1.35] max-[600px]:w-[92%] max-[600px]:text-[4.2vw]`}
-                        style={mutedTextStyle}
-                      >
-                        {item.content}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <p className="text-[1.05vw] font-medium leading-snug" style={mutedTextStyle}>
+                {periodLabel}
+              </p>
             </div>
 
-            {/* Bottom Row Milestones (Tahap 2, 4, 6, 8) */}
-            <div className="h-1/2 flex items-center justify-start w-full">
-              <div className="w-[26%] pt-[2vw] max-[600px]:pt-[4vw] max-[600px]:w-[28%] h-full">
-                <p
-                  className="text-[1.25vw] font-medium leading-snug max-[600px]:text-[3.8vw]"
-                  style={mutedTextStyle}
-                >
-                  {periodLabel}
-                </p>
+            {/* Unified 8-Stage List (Rendered ONCE in sequential order 1..8) */}
+            <div className="mobile-timeline-list relative pl-6 sm:grid sm:grid-cols-2 sm:gap-4 sm:pl-0 lg:grid-flow-col lg:grid-cols-4 lg:grid-rows-2 lg:gap-x-[7vw] lg:gap-y-0 lg:h-full lg:w-full">
+              {/* Mobile Vertical Progress Rail (< 640px) */}
+              <div
+                className="pointer-events-none absolute bottom-3 left-2 top-3 w-0.5 bg-[var(--ttl-rule)] sm:hidden"
+                aria-hidden="true"
+              >
+                <div
+                  className="mobile-journey-line h-full w-full origin-top"
+                  style={activeStyle}
+                />
               </div>
 
-              <div className="w-full flex h-full gap-x-[13vw] ml-[6vw] max-[600px]:gap-x-[36vw] max-[600px]:ml-[6vw]">
-                {bottomJourneyData.map((item) => (
+              {allJourneyItems.map((item) => {
+                const isTop = item.stepNumber % 2 === 1;
+                return (
                   <div
-                    key={`bottom-${item.id}`}
-                    className="relative h-full w-[28vw] px-[2.4vw] max-[600px]:w-[72vw] max-[600px]:px-[6vw]"
+                    key={item.id}
+                    className={`relative mb-3.5 last:mb-0 rounded-xl border border-[var(--ttl-rule)] bg-[var(--ttl-paper)] p-4 shadow-sm sm:mb-0 lg:h-full lg:w-[23vw] lg:rounded-none lg:border-0 lg:bg-transparent lg:px-5 lg:py-2 lg:shadow-none ${
+                      isTop
+                        ? 'lg:flex lg:flex-col lg:justify-start'
+                        : 'lg:ml-[4.5vw] lg:flex lg:flex-col lg:justify-end'
+                    }`}
                   >
-                    <div className="w-full absolute left-0 bottom-[-1%] h-full pointer-events-none">
-                      <div
-                        className={`h-[92%] origin-top w-px rounded-full max-[600px]:h-full jl-${item.id}`}
-                        style={activeStyle}
-                      />
-                      <div
-                        className={`size-[.9vw] max-[600px]:size-[2.4vw] -translate-x-1/2 relative w-auto aspect-square rounded-full jd-${item.id}`}
-                        style={activeStyle}
-                      />
+                    {/* Mobile Node Dot on Left Rail */}
+                    <span
+                      className=" absolute -left-[21px] top-5 h-3 w-3 rounded-full border-2 border-[var(--ttl-paper)] sm:hidden"
+                      style={activeStyle}
+                      aria-hidden="true"
+                    />
+
+                    {/* Desktop Vertical Stem & Node Dot */}
+                    <div
+                      className="pointer-events-none absolute inset-y-0 left-0 hidden w-px lg:flex lg:flex-col lg:items-center"
+                      aria-hidden="true"
+                    >
+                      {isTop ? (
+                        <>
+                          <div
+                            className={`jd-${item.id} h-3 w-3 shrink-0 rounded-full`}
+                            style={activeStyle}
+                          />
+                          <div
+                            className={`jl-${item.id} h-full w-px origin-bottom`}
+                            style={activeStyle}
+                          />
+                        </>
+                      ) : (
+                        <>
+                          <div
+                            className={`jl-${item.id} h-full w-px origin-top`}
+                            style={activeStyle}
+                          />
+                          <div
+                            className={`jd-${item.id} h-3 w-3 shrink-0 rounded-full`}
+                            style={activeStyle}
+                          />
+                        </>
+                      )}
                     </div>
 
-                    <div className="flex h-full w-full flex-col justify-end space-y-[0.7vw] pb-1">
+                    <div className="space-y-2 lg:space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="rounded-full bg-[var(--ttl-lilac)] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ttl-gold)]">
                           Tahap 0{item.stepNumber}
                         </span>
-                        <span className="rounded-full border border-[var(--ttl-rule)] bg-[var(--ttl-paper)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ttl-ink)]">
+                        <span className="rounded-full border border-[var(--ttl-rule)] bg-[var(--ttl-page)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ttl-ink)] lg:bg-[var(--ttl-paper)]">
                           {item.role}
                         </span>
                       </div>
+
                       <h3
                         aria-label={item.stage}
-                        className={`title-${item.id} text-[2.1vw] font-semibold tracking-tight leading-tight max-[600px]:text-[5.8vw]`}
+                        className={`title-${item.id} text-lg font-semibold leading-snug tracking-tight lg:text-[1.65vw] lg:leading-tight`}
                       >
                         {item.stage}
                       </h3>
+
                       <p
-                        className={`description-${item.id} w-[92%] text-[1.15vw] leading-[1.35] max-[600px]:w-[92%] max-[600px]:text-[4.2vw]`}
+                        className={`description-${item.id} text-sm leading-relaxed lg:w-[94%] lg:text-[0.98vw] lg:leading-[1.4]`}
                         style={mutedTextStyle}
                       >
                         {item.content}
                       </p>
                     </div>
                   </div>
-                ))}
-              </div>
+                );
+              })}
             </div>
           </div>
         </div>

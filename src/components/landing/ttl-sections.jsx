@@ -35,7 +35,7 @@ export function TtlPipelineCoverageSection({ reduced }) {
 
   return (
     <section id="alur" className="ttl-cov" data-sec="alur">
-      <div className="ttl-wrap" style={{ paddingTop: '88px', paddingBottom: '24px' }}>
+      <div className="ttl-wrap pt-14 pb-4 lg:pt-20 lg:pb-6">
         <div className="ttl-label">Alur Akademik & Standar Kelayakan</div>
         <h2 className="ttl-h2 ttl-cov-title" style={{ marginTop: '10px' }} data-ttl-rise>
           <Marked text="Satu Rangkaian Proses Akademik yang *Terukur*" />
@@ -45,7 +45,7 @@ export function TtlPipelineCoverageSection({ reduced }) {
           style={{ fontSize: '15px', maxWidth: '720px', marginTop: '12px' }}
           data-ttl-rise
         >
-          Gulir halaman untuk menelusuri 8 tahapan akademik terintegrasi dari pendaftaran awal hingga revisi pascasidang dengan pembagian peran yang tegas.
+          Telusuri 8 tahapan akademik terintegrasi dari pendaftaran awal hingga revisi pascasidang dengan pembagian peran yang tegas.
         </p>
       </div>
 
@@ -63,7 +63,7 @@ export function TtlPipelineCoverageSection({ reduced }) {
       />
 
       {/* Interactive Session Eligibility Simulator */}
-      <div className="ttl-wrap" style={{ paddingTop: '36px', paddingBottom: '96px' }}>
+      <div className="ttl-wrap pt-6 pb-14 lg:pt-9 lg:pb-24">
         <div
           className="ttl-cov-calc"
           ref={calcRef}

@@ -140,6 +140,7 @@ export default function RootLayout({ children }) {
   return (
     <html
       lang="id"
+      data-scroll-behavior="smooth"
       className={`scroll-smooth ${publicSans.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >

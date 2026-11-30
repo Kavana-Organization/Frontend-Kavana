@@ -189,7 +189,7 @@ function TtlNav({ scrolled, go }) {
         <div className="ttl-nav-end">
           <Link
             href={LANDING_CONTENT.hero.secondaryCta.href}
-            className="ttl-nav-link"
+            className="ttl-nav-link ttl-nav-login"
           >
             {LANDING_CONTENT.hero.secondaryCta.label}
           </Link>
@@ -222,14 +222,25 @@ function TtlNav({ scrolled, go }) {
               <Icon d={I.arrow} size={15} />
             </a>
           ))}
-          <Link href="/login" tabIndex={sheet ? 0 : -1} onClick={() => setSheet(false)}>
-            Masuk Sistem
-            <Icon d={I.arrow} size={15} />
-          </Link>
-          <Link href="/register" tabIndex={sheet ? 0 : -1} onClick={() => setSheet(false)}>
-            Daftar Akun
-            <Icon d={I.arrow} size={15} />
-          </Link>
+          <div className="ttl-sheet-actions">
+            <Link
+              href="/login"
+              className="ttl-btn ttl-btn-ghost ttl-btn-sm"
+              tabIndex={sheet ? 0 : -1}
+              onClick={() => setSheet(false)}
+            >
+              Masuk Sistem
+            </Link>
+            <Link
+              href="/register"
+              className="ttl-btn ttl-btn-dark ttl-btn-sm"
+              tabIndex={sheet ? 0 : -1}
+              onClick={() => setSheet(false)}
+            >
+              Daftar Akun
+              <Icon d={I.arrow} size={14} />
+            </Link>
+          </div>
         </div>
       </div>
       <span className="ttl-progress" aria-hidden="true" />
@@ -382,10 +393,10 @@ export default function LandingPage() {
           );
 
         const device = one('.ttl-device');
-        if (device) {
+        if (device && wide) {
           gsap.fromTo(
             device,
-            { rotateX: wide ? 18 : 8, scale: wide ? 0.93 : 0.97, y: wide ? -8 : 0 },
+            { rotateX: 18, scale: 0.93, y: -8 },
             {
               rotateX: 0,
               scale: 1,
@@ -394,7 +405,7 @@ export default function LandingPage() {
               scrollTrigger: {
                 trigger: one('.ttl-device-wrap'),
                 start: 'top 95%',
-                end: wide ? 'top 20%' : 'top 40%',
+                end: 'top 20%',
                 scrub: 0.6,
               },
             }
