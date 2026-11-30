@@ -3,23 +3,31 @@
 import * as React from 'react';
 
 export const KAVANA_TTL_PALETTE = {
-  page: 'rgb(245 244 238)',
-  paper: 'rgb(255 255 255)',
-  ink: 'rgb(16 41 45)',
-  muted: 'rgb(74 88 85)',
-  rule: 'rgb(226 224 214)',
-  deep: 'rgb(12 47 53)',
-  deepInk: 'rgb(238 242 236)',
-  deepMuted: 'rgb(176 198 194)',
-  gold: 'rgb(112 94 24)',
-  goldBright: 'rgb(214 188 96)',
-  lilac: 'rgb(216 229 224)',
-  lilacInk: 'rgb(15 50 56)',
-  accent: 'rgb(15 50 56)',
-  accentInk: 'rgb(255 255 255)',
-  good: 'rgb(35 110 74)',
-  chart: ['rgb(15 50 56)', 'rgb(168 150 63)', 'rgb(47 125 87)'],
-  glow: ['rgb(210 230 224)', 'rgb(242 214 184)', 'rgb(247 228 203)'],
+  page: 'var(--surface-page)',
+  paper: 'var(--surface-raised)',
+  ink: 'var(--text-strong)',
+  muted: 'var(--text-muted)',
+  rule: 'var(--line)',
+  deep: 'hsl(215 35% 15%)',
+  deepInk: 'hsl(40 33% 98%)',
+  deepMuted: 'hsl(215 18% 75%)',
+  gold: 'hsl(var(--ctp-sapphire))',
+  goldBright: 'hsl(38 82% 68%)',
+  lilac: 'var(--surface-sunken)',
+  lilacInk: 'var(--text-strong)',
+  accent: 'var(--accent)',
+  accentInk: 'var(--accent-foreground)',
+  good: 'var(--status-success)',
+  chart: [
+    'hsl(var(--ctp-blue))',
+    'hsl(var(--ctp-teal))',
+    'hsl(var(--ctp-green))',
+  ],
+  glow: [
+    'hsl(var(--ctp-surface0))',
+    'hsl(var(--ctp-blue) / 0.12)',
+    'hsl(var(--ctp-teal) / 0.14)',
+  ],
 };
 
 export function clamp(v, a, b) {
@@ -285,9 +293,9 @@ export const TTL_CSS = `
 .ttl-btn-sm{height:38px;padding:0 16px;font-size:13px}
 .ttl-btn-dark{background:var(--ttl-accent);color:var(--ttl-accent-ink)}
 .ttl-btn-dark:hover{box-shadow:0 10px 24px -12px var(--ttl-accent)}
-.ttl-btn-lilac{background:var(--ttl-lilac);color:var(--ttl-lilac-ink)}
+.ttl-btn-lilac{background:var(--ttl-lilac);color:var(--ttl-lilac-ink);border:1px solid var(--ttl-rule)}
 .ttl-btn-ghost{border:1px solid var(--ttl-rule);background:var(--ttl-paper);color:var(--ttl-ink)}
-.ttl-btn-glass{background:rgba(255,255,255,.55);color:var(--ttl-ink);border:1px solid rgba(16,41,45,.18);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.ttl-btn-glass{background:color-mix(in srgb,var(--ttl-paper) 75%,transparent);color:var(--ttl-ink);border:1px solid var(--ttl-rule);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .ttl-btn[data-busy]{opacity:.8}
 .ttl-link{font-size:13px;text-decoration:underline;text-underline-offset:3px;color:var(--ttl-ink);font-weight:500}
 .ttl-link:hover{color:var(--ttl-gold)}
@@ -331,7 +339,7 @@ export const TTL_CSS = `
 .ttl-hero-pills svg{color:var(--ttl-good)}
 .ttl-device-wrap{position:relative;max-width:1100px;margin:48px auto 0;padding:0 24px;perspective:1800px}
 .ttl-device{transform-origin:50% 100%;will-change:transform}
-.ttl-device-bezel{border-radius:16px;padding:10px;background:linear-gradient(160deg,rgb(27 31 34),rgb(11 13 14));box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 50px 100px -40px rgba(16,41,45,.55),0 20px 40px -30px rgba(16,41,45,.4)}
+.ttl-device-bezel{border-radius:16px;padding:10px;background:linear-gradient(160deg,hsl(215 28% 16%),hsl(216 32% 9%));box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 50px 100px -40px hsl(215 30% 12% / .5),0 20px 40px -30px hsl(215 30% 12% / .35)}
 .ttl-floats{position:absolute;inset:0;z-index:3;pointer-events:none}
 .ttl-float{position:absolute;right:-16px;top:-32px}
 .ttl-float-2{right:auto;top:auto;left:-32px;bottom:24px}
@@ -521,7 +529,7 @@ export const TTL_CSS = `
 
 .ttl-scene-phone{overflow:hidden;color:var(--ttl-deep-ink)}
 .ttl-bokeh{position:absolute;inset:-20%;background:radial-gradient(circle at 18% 30%,color-mix(in srgb,var(--ttl-gold-bright) 45%,transparent) 0,transparent 18%),radial-gradient(circle at 82% 22%,color-mix(in srgb,var(--ttl-lilac) 35%,transparent) 0,transparent 14%),radial-gradient(circle at 70% 80%,color-mix(in srgb,var(--ttl-gold-bright) 25%,transparent) 0,transparent 20%);filter:blur(18px)}
-.ttl-phone{position:relative;width:212px;height:412px;padding:9px;border-radius:32px;background:linear-gradient(150deg,rgb(43 49 52),rgb(12 14 15) 60%);box-shadow:0 0 0 1px rgba(255,255,255,.08) inset,0 40px 70px -20px rgba(0,0,0,.65);transform:perspective(1100px) rotateY(-12deg) rotateX(5deg) rotateZ(3deg);transition:transform 1s cubic-bezier(.2,.8,.2,1)}
+.ttl-phone{position:relative;width:212px;height:412px;padding:9px;border-radius:32px;background:linear-gradient(150deg,hsl(215 25% 22%),hsl(216 32% 8%) 60%);box-shadow:0 0 0 1px rgba(255,255,255,.08) inset,0 40px 70px -20px rgba(0,0,0,.65);transform:perspective(1100px) rotateY(-12deg) rotateX(5deg) rotateZ(3deg);transition:transform 1s cubic-bezier(.2,.8,.2,1)}
 .ttl-stage-layer[data-on] .ttl-phone,.ttl-feat[data-on] .ttl-phone{transform:perspective(1100px) rotateY(-6deg) rotateX(3deg) rotateZ(1.5deg)}
 .ttl-phone-screen{position:relative;height:100%;border-radius:24px;overflow:hidden;background:linear-gradient(180deg,color-mix(in srgb,var(--ttl-deep) 80%,rgb(0 0 0)),var(--ttl-deep));padding:16px 14px;display:flex;flex-direction:column;gap:8px}
 .ttl-phone-status{display:flex;justify-content:space-between;align-items:center;font-size:10px;opacity:.8;margin-bottom:6px}

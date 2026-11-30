@@ -37,7 +37,7 @@ export function TtlPipelineCoverageSection({ reduced }) {
       <div className="ttl-wrap">
         <div className="ttl-label">Alur Akademik & Standar Kelayakan</div>
         <h2 className="ttl-h2 ttl-cov-title" style={{ marginTop: '10px' }} data-ttl-rise>
-          <Marked text="Satu Rangkaian Proses Akademik yang *Terukur* dari Registrasi hingga *Revisi Sidang*" />
+          <Marked text="Satu Rangkaian Proses Akademik yang *Terukur*" />
         </h2>
         <p className="ttl-fine" style={{ fontSize: '15px', maxWidth: '720px', marginTop: '12px' }} data-ttl-rise>
           Delapan tahapan akademik terintegrasi dengan pembagian wewenang yang jelas antara Mahasiswa, Dosen Pembimbing, Dosen Penguji, dan Pengelola Program Studi.
@@ -390,10 +390,10 @@ function Dial() {
           return (
             <line
               key={i}
-              x1={160 + Math.cos(a) * r1}
-              y1={160 + Math.sin(a) * r1}
-              x2={160 + Math.cos(a) * 146}
-              y2={160 + Math.sin(a) * 146}
+              x1={(160 + Math.cos(a) * r1).toFixed(2)}
+              y1={(160 + Math.sin(a) * r1).toFixed(2)}
+              x2={(160 + Math.cos(a) * 146).toFixed(2)}
+              y2={(160 + Math.sin(a) * 146).toFixed(2)}
               stroke="var(--ttl-deep-ink)"
               strokeOpacity={long ? 0.7 : 0.3}
               strokeWidth={long ? 1.6 : 1}

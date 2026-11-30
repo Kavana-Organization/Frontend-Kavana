@@ -189,7 +189,7 @@ function TtlNav({ scrolled, go }) {
         <div className="ttl-nav-end">
           <Link
             href={LANDING_CONTENT.hero.secondaryCta.href}
-            className="ttl-nav-link ttl-hide-sm"
+            className="ttl-nav-link"
           >
             {LANDING_CONTENT.hero.secondaryCta.label}
           </Link>
@@ -791,10 +791,8 @@ export default function LandingPage() {
 
           <div className="ttl-foot-bar">
             <div className="ttl-foot-legal-links">
-              <Link href="/syarat-layanan">Syarat Layanan</Link>
-              <Link href="/kebijakan-privasi">Kebijakan Privasi</Link>
-              <Link href="/panduan-pengguna">Panduan Pengguna</Link>
-              <Link href="/faq-sistem">FAQ Sistem</Link>
+              <span>Universitas Logistik dan Bisnis Internasional (ULBI)</span>
+              <span>D4 Teknik Informatika</span>
             </div>
             <span>{LANDING_CONTENT.footer.copyright}</span>
           </div>

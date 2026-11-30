@@ -163,10 +163,10 @@ test.describe('Landing page', () => {
     await expect(heroDash).toBeVisible();
     await expect(heroDash).toContainText(/Ringkasan Progres Bimbingan/i);
 
-    await heroDash.getByRole('button', { name: /Simulasi Logbook/i }).first().click();
+    await heroDash.locator('button:visible', { hasText: /Simulasi Logbook/i }).first().click();
     await expect(heroDash).toContainText(/Simulasi Pengajuan & Persetujuan Logbook/i);
 
-    await heroDash.getByRole('button', { name: /Riwayat Aktivitas/i }).first().click();
+    await heroDash.locator('button:visible', { hasText: /Riwayat Aktivitas/i }).first().click();
     await expect(heroDash).toContainText(/Riwayat Aktivitas Akademik/i);
 
     // 2. Simulator Kelayakan Sidang inside #alur
