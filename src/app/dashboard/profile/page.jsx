@@ -19,6 +19,7 @@ import { StatusBadge } from '@/components/shared/status-badge';
 import { useAuthStore } from '@/store/auth-store';
 import { authAPI, mahasiswaAPI, dosenAPI, koordinatorAPI, kaprodiAPI, uploadAPI } from '@/lib/api';
 import { ROLE_LABEL } from '@/lib/constants';
+import { checkPassword } from '@/lib/credentials';
 
 function getProfileAPI(role) {
   switch (role) {
@@ -182,7 +183,8 @@ export default function ProfilePage() {
     const { oldPw, newPw, confirmPw } = pwForm;
     if (!oldPw || !newPw) { toast.error('Field wajib diisi'); return; }
     if (newPw !== confirmPw) { toast.error('Konfirmasi password tidak cocok'); return; }
-    if (newPw.length < 6) { toast.error('Password minimal 6 karakter'); return; }
+    const pwCheck = checkPassword(newPw);
+    if (!pwCheck.ok) { toast.error('Password minimal 8 karakter, mengandung huruf besar dan angka'); return; }
 
     setPwSaving(true);
     try {
