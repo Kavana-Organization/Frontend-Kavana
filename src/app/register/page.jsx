@@ -41,6 +41,7 @@ import {
   validateWhatsApp,
   validatePassword,
 } from '@/lib/validators';
+import { getRegisterAngkatanOptions } from '@/lib/angkatan';
 import { cn } from '@/lib/utils';
 
 const registerSchema = z
@@ -146,18 +147,6 @@ function OTPInput({ value, onChange, disabled }) {
   );
 }
 
-function getAngkatanOptions() {
-  const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth() + 1;
-  const newestAngkatan = currentMonth >= 10 ? currentYear : currentYear - 1;
-  const options = [];
-  for (let year = newestAngkatan; year >= newestAngkatan - 3; year--) {
-    options.push(year.toString());
-  }
-  return options;
-}
-
 const registerShowcaseItems = [
   {
     title: 'Tahap 01–02 · Registrasi & Pemilihan Track',
@@ -210,7 +199,7 @@ export default function RegisterPage() {
   const [otp, setOtp] = useState('');
   const [countdown, setCountdown] = useState(0);
 
-  const angkatanOptions = useMemo(() => getAngkatanOptions(), []);
+  const angkatanOptions = useMemo(() => getRegisterAngkatanOptions(), []);
   const passwordCheck = useMemo(
     () => validatePassword(formData.password),
     [formData.password]

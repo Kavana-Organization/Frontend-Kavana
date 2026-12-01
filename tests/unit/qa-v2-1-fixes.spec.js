@@ -21,4 +21,34 @@ test.describe('QA v2.1 Remediations — Structural & Unit Contracts', () => {
     expect(source).toContain('cross_jalur_allowed');
     expect(source).not.toContain('Proyek 1 Angkatan 24');
   });
+
+  test('INC-021: getRegisterAngkatanOptions returns 8 academic cohorts for senior students and register page wires it', async () => {
+    const { REGISTER_ANGKATAN_SPAN, getRegisterAngkatanOptions } = await import('../../src/lib/angkatan.js');
+    expect(REGISTER_ANGKATAN_SPAN).toBe(8);
+    expect(getRegisterAngkatanOptions(new Date('2026-12-01'))).toEqual([
+      '2026',
+      '2025',
+      '2024',
+      '2023',
+      '2022',
+      '2021',
+      '2020',
+      '2019',
+    ]);
+    expect(getRegisterAngkatanOptions(new Date('2026-05-15'))).toEqual([
+      '2025',
+      '2024',
+      '2023',
+      '2022',
+      '2021',
+      '2020',
+      '2019',
+      '2018',
+    ]);
+
+    const registerPagePath = path.join(ROOT, 'src/app/register/page.jsx');
+    const registerSource = fs.readFileSync(registerPagePath, 'utf8');
+    expect(registerSource).toContain('getRegisterAngkatanOptions');
+    expect(registerSource).not.toContain('newestAngkatan - 3');
+  });
 });
