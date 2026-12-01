@@ -4,10 +4,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { Eye, EyeOff, LogIn, ShieldCheck, KeyRound, ArrowRight } from 'lucide-react';
-import { motion } from 'framer-motion';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import Script from 'next/script';
 import { toast } from '@/lib/alert';
 import { Button } from '@/components/ui/button';
@@ -29,17 +25,30 @@ import { cn } from '@/lib/utils';
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || '';
 
-const loginSchema = z.object({
-  identifier: z
-    .string()
-    .trim()
-    .min(1, 'Email atau NPM wajib diisi')
-    .refine(
-      (value) => validateEmail(value) || validateNPM(value),
-      'Masukkan email yang valid atau NPM (angka)'
-    ),
-  password: z.string().min(1, 'Password wajib diisi'),
-});
+function validateLoginIdentifier(rawValue) {
+  const trimmed = String(rawValue ?? '').trim();
+  if (!trimmed) {
+    return 'Email atau NPM wajib diisi';
+  }
+  if (!validateEmail(trimmed) && !validateNPM(trimmed)) {
+    return 'Masukkan email yang valid atau NPM (angka)';
+  }
+  return '';
+}
+
+function validateLoginPassword(rawValue) {
+  if (!String(rawValue ?? '')) {
+    return 'Password wajib diisi';
+  }
+  return '';
+}
+
+function validateLoginValues(values) {
+  return {
+    identifier: validateLoginIdentifier(values.identifier),
+    password: validateLoginPassword(values.password),
+  };
+}
 
 const loginHighlights = [
   {
@@ -64,19 +73,36 @@ export default function LoginPage() {
   const { login: storeLogin, setUser } = useAuthStore();
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [values, setValues] = useState({ identifier: '', password: '' });
+  const [touched, setTouched] = useState({ identifier: false, password: false });
+  const [fieldErrors, setFieldErrors] = useState({ identifier: '', password: '' });
   const [errors, setErrors] = useState({});
-  const {
-    register,
-    handleSubmit: handleFormSubmit,
-    setError,
-    clearErrors,
-    formState: { errors: formErrors },
-  } = useForm({
-    resolver: zodResolver(loginSchema),
-    defaultValues: { identifier: '', password: '' },
-    mode: 'onTouched',
-    reValidateMode: 'onChange',
-  });
+
+  const handleFieldChange = (field) => (event) => {
+    const nextValue = event.target.value;
+    setValues((prev) => ({ ...prev, [field]: nextValue }));
+    setErrors((prev) => ({ ...prev, [field]: '' }));
+    setFieldErrors((prev) => ({
+      ...prev,
+      [field]: touched[field]
+        ? field === 'identifier'
+          ? validateLoginIdentifier(nextValue)
+          : validateLoginPassword(nextValue)
+        : '',
+    }));
+  };
+
+  const handleFieldBlur = (field) => (event) => {
+    const currentValue = event?.target?.value ?? values[field];
+    setTouched((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
+    const nextError =
+      field === 'identifier'
+        ? validateLoginIdentifier(currentValue)
+        : validateLoginPassword(currentValue);
+    if (nextError) {
+      setFieldErrors((prev) => ({ ...prev, [field]: nextError }));
+    }
+  };
 
   // Turnstile state
   const [turnstileToken, setTurnstileToken] = useState('');
@@ -152,7 +178,18 @@ export default function LoginPage() {
     }
   }, []);
 
-  const handleSubmit = async ({ identifier: rawIdentifier, password }) => {
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+
+    setTouched({ identifier: true, password: true });
+    const validationErrors = validateLoginValues(values);
+    setFieldErrors(validationErrors);
+    if (validationErrors.identifier || validationErrors.password) {
+      const firstInvalidId = validationErrors.identifier ? 'identifier' : 'password';
+      document.getElementById(firstInvalidId)?.focus();
+      return;
+    }
+
     if (TURNSTILE_SITE_KEY && !turnstileToken) {
       setErrors((prev) => ({
         ...prev,
@@ -161,7 +198,8 @@ export default function LoginPage() {
       return;
     }
 
-    const identifier = rawIdentifier.trim();
+    const identifier = values.identifier.trim();
+    const { password } = values;
     void trackAuthEvent('login_attempt', {
       identifier,
       auth_stage: 'submit',
@@ -224,11 +262,11 @@ export default function LoginPage() {
             result.error || ''
           );
           if (isDeveloperDeviceError) {
-            setError('identifier', {
-              type: 'server',
-              message:
+            setFieldErrors((prev) => ({
+              ...prev,
+              identifier:
                 result.error || 'Device belum diizinkan untuk akun developer',
-            });
+            }));
             toast.error(
               result.error || 'Device belum diizinkan untuk akun developer'
             );
@@ -242,16 +280,16 @@ export default function LoginPage() {
             toast.error(result.error || 'Verifikasi keamanan gagal');
           }
         } else if (result.status === 401) {
-          setError('password', {
-            type: 'server',
-            message: 'Email/NPM atau password salah',
-          });
+          setFieldErrors((prev) => ({
+            ...prev,
+            password: 'Email/NPM atau password salah',
+          }));
           toast.error('Email/NPM atau password salah');
         } else if (result.status === 404) {
-          setError('identifier', {
-            type: 'server',
-            message: 'Akun tidak ditemukan',
-          });
+          setFieldErrors((prev) => ({
+            ...prev,
+            identifier: 'Akun tidak ditemukan',
+          }));
           toast.error('Akun tidak ditemukan');
         } else {
           toast.error(result.error || 'Login gagal. Silakan coba lagi.');
@@ -306,11 +344,7 @@ export default function LoginPage() {
         />
       )}
 
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25 }}
-      >
+      <div>
         <Card className="rounded-xl border border-[var(--auth-rule)] bg-[var(--auth-paper)] shadow-none">
           <CardHeader className="space-y-1.5 px-5 pb-2 pt-6 sm:px-7">
             <div className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[var(--auth-lilac)] px-3 py-1 text-[11px] font-semibold text-[var(--auth-link)]">
@@ -330,29 +364,27 @@ export default function LoginPage() {
 
           <CardContent className="px-5 pb-6 pt-3 sm:px-7">
             <form
-              onSubmit={handleFormSubmit(handleSubmit)}
+              onSubmit={handleSubmit}
               className="space-y-4"
               noValidate
             >
               <Field
                 id="identifier"
                 label="Email atau NPM"
-                error={formErrors.identifier?.message || errors.identifier}
+                error={fieldErrors.identifier || errors.identifier}
               >
                 <Input
                   id="identifier"
+                  name="identifier"
                   data-testid="login-email"
                   type="text"
                   placeholder="contoh@ulbi.ac.id atau 121400088"
-                  {...register('identifier', {
-                    onChange: () => {
-                      clearErrors('identifier');
-                      setErrors((prev) => ({ ...prev, identifier: '' }));
-                    },
-                  })}
+                  value={values.identifier}
+                  onChange={handleFieldChange('identifier')}
+                  onBlur={handleFieldBlur('identifier')}
                   className={cn(
                     authInputClass,
-                    (formErrors.identifier || errors.identifier) &&
+                    (fieldErrors.identifier || errors.identifier) &&
                       authInputErrorClass
                   )}
                   autoComplete="username"
@@ -376,25 +408,23 @@ export default function LoginPage() {
                 </div>
                 <Field
                   id="password"
-                  error={formErrors.password?.message || errors.password}
+                  error={fieldErrors.password || errors.password}
                 >
                   {(a11y) => (
                     <div className="relative">
                       <Input
                         {...a11y}
+                        name="password"
                         data-testid="login-password"
                         type={showPassword ? 'text' : 'password'}
                         placeholder="Masukkan password"
-                        {...register('password', {
-                          onChange: () => {
-                            clearErrors('password');
-                            setErrors((prev) => ({ ...prev, password: '' }));
-                          },
-                        })}
+                        value={values.password}
+                        onChange={handleFieldChange('password')}
+                        onBlur={handleFieldBlur('password')}
                         className={cn(
                           authInputClass,
                           'pr-11',
-                          (formErrors.password || errors.password) &&
+                          (fieldErrors.password || errors.password) &&
                             authInputErrorClass
                         )}
                         autoComplete="current-password"
@@ -530,7 +560,7 @@ export default function LoginPage() {
             </p>
           </CardContent>
         </Card>
-      </motion.div>
+      </div>
     </AuthEditorialShell>
   );
 }

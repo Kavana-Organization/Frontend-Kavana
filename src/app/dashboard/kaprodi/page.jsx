@@ -2,17 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { AlertTriangle, ArrowRight, BarChart3, Shield, Users } from 'lucide-react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -30,6 +22,13 @@ import { LoadingState } from '@/components/shared/loading-state';
 import { EmptyState, ErrorState } from '@/components/shared/empty-state';
 import { useAuthStore } from '@/store/auth-store';
 import { kaprodiAPI } from '@/lib/api';
+
+const KaprodiAngkatanChart = dynamic(() => import('./kaprodi-angkatan-chart'), {
+  ssr: false,
+  loading: () => (
+    <div className="h-[240px] w-full animate-pulse rounded-lg bg-[var(--surface-sunken)]" />
+  ),
+});
 
 export default function KaprodiDashboard() {
   const router = useRouter();
@@ -175,26 +174,7 @@ export default function KaprodiDashboard() {
               />
             ) : (
               <>
-                <div className="h-[240px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={trendData} margin={{ left: 8, right: 8, top: 10, bottom: 0 }}>
-                      <CartesianGrid vertical={false} />
-                      <XAxis
-                        dataKey="name"
-                        tickLine={false}
-                        axisLine={false}
-                        tick={{ fill: 'hsl(var(--ctp-subtext0))', fontSize: 12 }}
-                      />
-                      <YAxis
-                        tickLine={false}
-                        axisLine={false}
-                        tick={{ fill: 'hsl(var(--ctp-subtext0))', fontSize: 12 }}
-                      />
-                      <Tooltip />
-                      <Bar dataKey="v" name="Mahasiswa" fill="hsl(var(--ctp-sapphire)/0.75)" radius={[6, 6, 2, 2]} maxBarSize={96} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
+                <KaprodiAngkatanChart data={trendData} />
 
                 {/* DV-2: Companion Data Table for Accessibility & Colorblind Safety */}
                 <Table density="compact" data-testid="kaprodi-cohort-companion-table">
