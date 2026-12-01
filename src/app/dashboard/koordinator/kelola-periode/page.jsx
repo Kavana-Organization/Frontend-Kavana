@@ -36,6 +36,11 @@ const JALUR_SCOPE_OPTIONS = [
   { value: 'rpl', label: 'RPL saja' },
   { value: 'both', label: 'Regular & RPL' },
 ];
+const REPEAT_SCOPE_OPTIONS = [
+  { value: 'same_jalur_only', label: 'Jalur yang sama saja' },
+  { value: 'cross_jalur_allowed', label: 'Lintas jalur (Regular ke RPL)' },
+  { value: 'none', label: 'Tidak menerima mengulang' },
+];
 const SEMESTER_TIPE_MAP = {
   2: 'proyek',
   3: 'proyek',
@@ -49,6 +54,7 @@ const EMPTY_FORM = {
   tipe: 'proyek',
   semester: '',
   jalur_scope: 'both',
+  repeat_access_scope: 'same_jalur_only',
   start_date: '',
   end_date: '',
   deskripsi: '',
@@ -70,6 +76,7 @@ function normalizePeriode(item) {
     tipe: String(item.tipe || 'proyek').toLowerCase(),
     semester: item.semester ?? '',
     jalur_scope: item.jalur_scope || 'both',
+    repeat_access_scope: item.repeat_access_scope || 'same_jalur_only',
     start_date: getDateOnly(item.start_date || item.tanggal_mulai || ''),
     end_date: getDateOnly(item.end_date || item.tanggal_selesai || ''),
     status: item.status || (item.is_active ? 'active' : 'completed'),
@@ -89,6 +96,11 @@ function getJalurScopeLabel(jalurScope) {
   if (jalurScope === 'regular') return 'Regular';
   if (jalurScope === 'rpl') return 'RPL';
   return 'Regular & RPL';
+}
+
+function getRepeatScopeLabel(repeatAccessScope) {
+  const option = REPEAT_SCOPE_OPTIONS.find((item) => item.value === repeatAccessScope);
+  return option ? option.label : 'Jalur yang sama saja';
 }
 
 export default function KelolaPeriodePage() {
@@ -176,6 +188,7 @@ export default function KelolaPeriodePage() {
       semester: String(defaultSemester),
       tipe: getTipeBySemester(defaultSemester),
       jalur_scope: 'both',
+      repeat_access_scope: 'same_jalur_only',
     });
     setShowModal(true);
   };
@@ -187,6 +200,7 @@ export default function KelolaPeriodePage() {
       tipe: periode.tipe || getTipeBySemester(periode.semester),
       semester: periode.semester ? String(periode.semester) : '',
       jalur_scope: periode.jalur_scope || 'both',
+      repeat_access_scope: periode.repeat_access_scope || 'same_jalur_only',
       start_date: getDateOnly(periode.start_date),
       end_date: getDateOnly(periode.end_date),
       deskripsi: periode.deskripsi || '',
@@ -223,6 +237,7 @@ export default function KelolaPeriodePage() {
       nama: form.nama.trim(),
       tipe: resolvedTipe,
       jalur_scope: form.jalur_scope || 'both',
+      repeat_access_scope: form.repeat_access_scope || 'same_jalur_only',
       start_date: form.start_date,
       end_date: form.end_date,
       deskripsi: form.deskripsi.trim() || null,
@@ -346,7 +361,7 @@ export default function KelolaPeriodePage() {
                   <TableHead>Nama Periode</TableHead>
                   <TableHead className="w-[110px]">Tipe</TableHead>
                   <TableHead className="w-[120px]">Semester</TableHead>
-                  <TableHead className="w-[140px]">Jalur</TableHead>
+                  <TableHead className="w-[190px]">Jalur</TableHead>
                   <TableHead className="w-[190px]">Rentang Tanggal</TableHead>
                   <TableHead className="w-[120px]">Status</TableHead>
                   <TableHead className="w-[190px] text-right">Aksi</TableHead>
@@ -371,8 +386,11 @@ export default function KelolaPeriodePage() {
                       <TableCell data-label="Semester" className="font-mono text-xs tabular-nums text-[var(--text-body)]">
                         {periode.semester ? `Semester ${periode.semester}` : '-'}
                       </TableCell>
-                      <TableCell data-label="Jalur" className="text-sm text-[var(--text-body)]">
-                        {getJalurScopeLabel(periode.jalur_scope)}
+                      <TableCell data-label="Jalur" className="whitespace-normal text-sm text-[var(--text-body)]">
+                        <div>{getJalurScopeLabel(periode.jalur_scope)}</div>
+                        <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                          Mengulang: {getRepeatScopeLabel(periode.repeat_access_scope)}
+                        </p>
                       </TableCell>
                       <TableCell data-label="Rentang Tanggal" className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
                         {periode.start_date || '-'} — {periode.end_date || '-'}
@@ -430,14 +448,18 @@ export default function KelolaPeriodePage() {
           {isEditMode ? 'Edit Periode' : 'Buat Periode Baru'}
         </h3>
         <form onSubmit={handleSubmit} className="space-y-3.5">
-          <Field label="Nama Periode" required>
+          <Field
+            label="Nama Periode"
+            hint="Gunakan nama berbasis proyek/internship dan tahun akademik (cakupan mahasiswa ditentukan oleh Semester dan Jalur, bukan angkatan)."
+            required
+          >
             {(a11y) => (
               <Input
                 {...a11y}
                 name="nama"
                 value={form.nama}
                 onChange={(e) => setForm((prev) => ({ ...prev, nama: e.target.value }))}
-                placeholder="Contoh: Proyek 1 Angkatan 24"
+                placeholder="Contoh: Proyek 1 Semester Ganjil 2026/2027"
                 className={inputCls}
               />
             )}
@@ -500,6 +522,24 @@ export default function KelolaPeriodePage() {
                 className={selectCls}
               >
                 {JALUR_SCOPE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+
+          <Field label="Akses Mengulang">
+            {(a11y) => (
+              <select
+                {...a11y}
+                name="repeat_access_scope"
+                value={form.repeat_access_scope}
+                onChange={(e) => setForm((prev) => ({ ...prev, repeat_access_scope: e.target.value }))}
+                className={selectCls}
+              >
+                {REPEAT_SCOPE_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
