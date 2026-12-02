@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
@@ -21,6 +22,9 @@ import {
   TerminalSquare,
   Trash2,
   Zap,
+  Archive,
+  Stethoscope,
+  ArrowRight,
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -921,7 +925,45 @@ export default function DeveloperClient({ mode = 'dashboard' }) {
   const healthContentData = isSyntheticResult ? data : health || data;
   let renderedContent = <HealthView data={data} />;
   if (mode === 'dashboard' || mode === 'health') {
-    renderedContent = <HealthView data={healthContentData} />;
+    renderedContent = (
+      <div className="space-y-5">
+        <HealthView data={healthContentData} />
+        {mode === 'dashboard' ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Link
+              href="/dashboard/developer/backup"
+              className="group flex items-start gap-3 rounded-lg border border-[var(--line)] bg-[var(--surface-raised)] p-4 transition-colors hover:border-[var(--accent)]"
+            >
+              <Archive className="mt-0.5 h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
+              <span className="min-w-0">
+                <span className="flex items-center gap-1.5 text-sm font-medium text-[var(--text-strong)]">
+                  Cadangan Data
+                  <ArrowRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true" />
+                </span>
+                <span className="block text-xs text-[var(--text-muted)]">
+                  Buat, unduh, dan uji pemulihan cadangan basis data.
+                </span>
+              </span>
+            </Link>
+            <Link
+              href="/dashboard/developer/diagnostics"
+              className="group flex items-start gap-3 rounded-lg border border-[var(--line)] bg-[var(--surface-raised)] p-4 transition-colors hover:border-[var(--accent)]"
+            >
+              <Stethoscope className="mt-0.5 h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
+              <span className="min-w-0">
+                <span className="flex items-center gap-1.5 text-sm font-medium text-[var(--text-strong)]">
+                  Diagnostik Sistem
+                  <ArrowRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true" />
+                </span>
+                <span className="block text-xs text-[var(--text-muted)]">
+                  Status integrasi, kelengkapan migrasi, dan identitas dosen.
+                </span>
+              </span>
+            </Link>
+          </div>
+        ) : null}
+      </div>
+    );
   }
   if (mode === 'audit-logs') renderedContent = <LogsView data={data} type="audit" />;
   if (mode === 'auth-logs') renderedContent = <LogsView data={data} type="auth" />;
