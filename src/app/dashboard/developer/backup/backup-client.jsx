@@ -9,7 +9,7 @@ import { LoadingState } from '@/components/shared/loading-state';
 import { EmptyState } from '@/components/shared/empty-state';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { apiRequest } from '@/lib/api';
+import { apiRequest, API_BASE_URL } from '@/lib/api';
 import { toast } from '@/lib/alert';
 
 function ukuran(bytes) {
@@ -76,21 +76,43 @@ export default function DeveloperBackupClient() {
     }
   };
 
-  const unduh = (nama) => {
+  const unduh = async (nama) => {
     const token = typeof window !== 'undefined' ? window.sessionStorage.getItem('authToken') : null;
-    const dasar = (process.env.NEXT_PUBLIC_API_BASE || '').replace(/\/$/, '');
-    fetch(`${dasar}/api/developer/backups/${encodeURIComponent(nama)}`, {
-      headers: token ? { authorization: `Bearer ${token}` } : {},
-    })
-      .then((res) => (res.ok ? res.blob() : Promise.reject(new Error('unduh gagal'))))
-      .then((blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = nama;
-        document.body.appendChild(a); a.click(); a.remove();
-        URL.revokeObjectURL(url);
-      })
-      .catch(() => toast.error('Gagal mengunduh cadangan'));
+    if (!token) {
+      toast.error('Sesi developer tidak ditemukan, silakan masuk ulang');
+      return;
+    }
+    setBusy(nama);
+    try {
+      // Memakai API_BASE_URL yang sama dengan apiRequest; alamat frontend tidak
+      // menyajikan berkas cadangan sehingga URL relatif akan gagal.
+      const res = await fetch(`${API_BASE_URL}/api/developer/backups/${encodeURIComponent(nama)}`, {
+        headers: { authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        let pesan = `Unduhan gagal (${res.status})`;
+        try {
+          const galat = await res.json();
+          if (galat?.message) pesan = galat.message;
+        } catch { /* balasan bukan JSON */ }
+        toast.error(pesan);
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = nama;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success('Cadangan diunduh');
+    } catch {
+      toast.error('Gagal mengunduh cadangan');
+    } finally {
+      setBusy('');
+    }
   };
 
   const ringkasan = data?.ringkasan;
