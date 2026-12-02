@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Field } from '@/components/ui/field';
 import { Checkbox } from '@/components/ui/checkbox';
 import { StatusBadge } from '@/components/shared/status-badge';
-import { buildMahasiswaTemplate, downloadCsv, parseCsv } from '@/lib/csv';
+import { downloadTemplateXlsx, readImportFile } from '@/lib/spreadsheet';
 import { checkPassword } from '@/lib/credentials';
 
 const STATUS_TONE = {
@@ -31,7 +31,7 @@ function StatusChip({ status }) {
 }
 
 /**
- * Impor mahasiswa dari CSV dalam dua langkah: pratinjau dulu, baru simpan.
+ * Impor mahasiswa dari Excel/CSV dalam dua langkah: pratinjau dulu, baru simpan.
  * Pratinjau memakai aturan validasi yang sama dengan proses impor di server.
  */
 export function ImportMahasiswaDialog({ open, onOpenChange, onImported }) {
@@ -62,8 +62,7 @@ export function ImportMahasiswaDialog({ open, onOpenChange, onImported }) {
 
     setBusy(true);
     try {
-      const text = await file.text();
-      const parsed = parseCsv(text);
+      const parsed = await readImportFile(file);
 
       if (parsed.headerError) {
         toast.error(parsed.headerError);
@@ -89,7 +88,7 @@ export function ImportMahasiswaDialog({ open, onOpenChange, onImported }) {
       setPreview(res.data);
       setStep('preview');
     } catch {
-      toast.error('File tidak bisa dibaca sebagai CSV');
+      toast.error('Berkas tidak bisa dibaca. Gunakan file .xlsx hasil template.');
     } finally {
       setBusy(false);
     }
@@ -142,22 +141,23 @@ export function ImportMahasiswaDialog({ open, onOpenChange, onImported }) {
         if (!next) reset();
         onOpenChange(next);
       }}
-      title="Impor Mahasiswa dari CSV"
-      description="Unggah file, periksa hasil pratinjau, lalu simpan."
+      title="Impor Mahasiswa dari Excel"
+      description="Unggah berkas .xlsx atau .csv, periksa pratinjau, lalu simpan."
       className="max-w-3xl"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface-sunken)] px-3.5 py-2.5">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-[var(--text-strong)]">Template CSV</p>
+          <p className="text-sm font-medium text-[var(--text-strong)]">Template Excel</p>
           <p className="text-xs text-[var(--text-muted)]">
             Kolom: npm, nama, email, angkatan, jalur, no_wa. Jalur diisi regular atau rpl.
+            Berkas berisi lembar data dan lembar petunjuk.
           </p>
         </div>
         <Button
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => downloadCsv('template-impor-mahasiswa.csv', buildMahasiswaTemplate())}
+          onClick={() => downloadTemplateXlsx()}
         >
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Unduh Template</span>
@@ -169,18 +169,18 @@ export function ImportMahasiswaDialog({ open, onOpenChange, onImported }) {
           <input
             ref={fileRef}
             type="file"
-            accept=".csv,text/csv"
+            accept=".xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
             onChange={handleFile}
             className="hidden"
-            id="csv-mahasiswa-input"
+            id="berkas-mahasiswa-input"
           />
           <label
-            htmlFor="csv-mahasiswa-input"
+            htmlFor="berkas-mahasiswa-input"
             className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--line)] bg-[var(--surface-sunken)] px-4 py-8 text-center transition-colors hover:border-[var(--accent)]"
           >
             <FileUp className="h-5 w-5 text-[var(--text-muted)]" aria-hidden="true" />
             <span className="text-sm font-medium text-[var(--text-strong)]">
-              {busy ? 'Memeriksa file...' : 'Pilih file CSV'}
+              {busy ? 'Memeriksa file...' : 'Pilih berkas Excel atau CSV'}
             </span>
             <span className="text-xs text-[var(--text-muted)]">Maksimal 500 baris per impor</span>
           </label>
@@ -190,7 +190,7 @@ export function ImportMahasiswaDialog({ open, onOpenChange, onImported }) {
       {step === 'preview' && summary && (
         <div className="space-y-3 pt-4">
           <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status="neutral" label={`${fileName || 'file.csv'} · ${summary.total} baris`} />
+            <StatusBadge status="neutral" label={`${fileName || 'berkas.xlsx'} · ${summary.total} baris`} />
             <StatusBadge status="active" label={`${summary.ready} siap`} />
             {summary.rejected > 0 && <StatusBadge status="warning" label={`${summary.rejected} bermasalah`} />}
             {summary.truncated && <StatusBadge status="inactive" label="Dipangkas ke 500 baris" />}

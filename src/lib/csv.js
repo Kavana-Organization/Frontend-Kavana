@@ -81,24 +81,20 @@ function splitRows(text, delimiter) {
 }
 
 /**
- * Baca teks CSV menjadi objek per baris.
+ * Petakan matriks sel (baris x kolom) menjadi objek per baris.
+ * Dipakai bersama oleh pembaca CSV dan pembaca XLSX agar validasi kolom sama.
  * @returns {{ rows: object[], headerError: string|null, ignoredColumns: string[] }}
  */
-export function parseCsv(text) {
-  const clean = String(text || '').replace(/^\uFEFF/, '');
-  if (!clean.trim()) {
+export function parseMatrix(table) {
+  if (!Array.isArray(table) || table.length === 0) {
     return { rows: [], headerError: 'File kosong', ignoredColumns: [] };
   }
-
-  const firstLine = clean.split(/\r?\n/, 1)[0];
-  const delimiter = detectDelimiter(firstLine);
-  const table = splitRows(clean, delimiter);
 
   if (table.length < 2) {
     return { rows: [], headerError: 'File hanya berisi baris judul, belum ada data', ignoredColumns: [] };
   }
 
-  const rawHeaders = table[0].map((value) => String(value).trim().toLowerCase());
+  const rawHeaders = (table[0] || []).map((value) => String(value ?? '').trim().toLowerCase());
   const mappedHeaders = rawHeaders.map((header) => HEADER_ALIASES[header] || null);
   const ignoredColumns = rawHeaders.filter((header, index) => !mappedHeaders[index] && header);
   const missing = ['npm', 'nama', 'email'].filter((header) => !mappedHeaders.includes(header));
@@ -121,6 +117,21 @@ export function parseCsv(text) {
   });
 
   return { rows, headerError: null, ignoredColumns };
+}
+
+/**
+ * Baca teks CSV menjadi objek per baris (pembungkus tipis di atas parseMatrix).
+ * @returns {{ rows: object[], headerError: string|null, ignoredColumns: string[] }}
+ */
+export function parseCsv(text) {
+  const clean = String(text || '').replace(/^\uFEFF/, '');
+  if (!clean.trim()) {
+    return { rows: [], headerError: 'File kosong', ignoredColumns: [] };
+  }
+
+  const firstLine = clean.split(/\r?\n/, 1)[0];
+  const delimiter = detectDelimiter(firstLine);
+  return parseMatrix(splitRows(clean, delimiter));
 }
 
 /** Susun teks CSV dengan urutan kolom tetap. */
