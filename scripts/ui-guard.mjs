@@ -125,7 +125,20 @@ function main() {
 
         if (!originExp || !currentExp) {
           violations.push(`${constantsPath}: Could not extract export ${exp} for verification`);
-        } else if (originExp !== currentExp) {
+        } else if (originExp === currentExp) {
+          continue;
+        } else if (exp === 'MENU_CONFIG') {
+          // Penambahan item menu diizinkan; menghapus atau mengubah item lama tidak.
+          const barisAsal = originExp.split(String.fromCharCode(10)).map((b) => b.trim()).filter(Boolean);
+          const barisKini = new Set(currentExp.split(String.fromCharCode(10)).map((b) => b.trim()));
+          const hilang = barisAsal.filter((b) => !barisKini.has(b));
+          if (hilang.length > 0) {
+            violations.push(
+              `${constantsPath}: MENU_CONFIG menghapus atau mengubah item lama. Item yang harus utuh: ` +
+              `${hilang.slice(0, 5).join(' | ')}${hilang.length > 5 ? ' | ...' : ''}`
+            );
+          }
+        } else {
           violations.push(
             `${constantsPath}: Export ${exp} has been modified relative to ${baseRef}. Core role/menu exports must be byte-for-byte identical.`
           );

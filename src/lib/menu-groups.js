@@ -250,6 +250,13 @@ export const GROUP_DEFS = {
         pendingKeys: ['devices', 'redis-cache', 'permission-matrix'],
       },
       {
+        id: 'operasional',
+        label: 'Operasional',
+        ids: ['backup', 'diagnostics'],
+        defaultOpen: false,
+        pendingKeys: [],
+      },
+      {
         id: 'sistem',
         label: 'Sistem',
         ids: ['settings'],

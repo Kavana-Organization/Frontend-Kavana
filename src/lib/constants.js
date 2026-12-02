@@ -18,6 +18,8 @@ import {
     BarChart3,
     Shield,
     Activity,
+    Archive,
+    Stethoscope,
     Code2,
     Server,
     Database,
@@ -117,6 +119,8 @@ export const MENU_CONFIG = {
         { id: 'devices', label: 'Device Lock', icon: KeyRound },
         { id: 'redis-cache', label: 'Redis Cache', icon: Database },
         { id: 'permission-matrix', label: 'Permission Matrix', icon: TerminalSquare },
+        { id: 'backup', label: 'Cadangan Data', icon: Archive },
+        { id: 'diagnostics', label: 'Diagnostik Sistem', icon: Stethoscope },
         { id: 'settings', label: 'Pengaturan Sistem', icon: Settings },
     ],
 };
