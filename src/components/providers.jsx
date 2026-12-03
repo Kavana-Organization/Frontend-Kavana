@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
 import { Toaster } from '@/components/ui/sonner';
+import { RateLimitNotice } from '@/components/shared/rate-limit-notice';
 import { useAuthStore } from '@/store/auth-store';
 
 function AuthHydration({ children }) {
@@ -33,6 +34,7 @@ export function Providers({ children }) {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthHydration>
+        <RateLimitNotice />
         {children}
         <Toaster position="bottom-center" offset={24} />
       </AuthHydration>
