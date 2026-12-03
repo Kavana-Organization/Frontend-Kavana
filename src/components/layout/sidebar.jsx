@@ -235,9 +235,12 @@ function RoleMenuSection({
   return (
     <div className="space-y-1">
       {heading && !collapsed && (
-        <div className="px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-          {heading}
-        </div>
+        <>
+          {divider ? <div className="mx-1 mb-1 mt-3 h-px bg-[var(--line)]" /> : null}
+          <div className="px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            {heading}
+          </div>
+        </>
       )}
       {heading && collapsed ? <div className="mx-1 my-2 h-px bg-[var(--line)]" /> : null}
       {divider && !collapsed ? <div className="mx-1 my-2 h-px bg-[var(--line)]" /> : null}
@@ -339,6 +342,7 @@ function RoleMenuSection({
 export function SidebarContent({
   role,
   roles,
+  primaryRole,
   onSwitchRole,
   collapsed = false,
   onToggle,
@@ -382,83 +386,85 @@ export function SidebarContent({
       : (kaprodiRoleFromApi ?? kaprodiRoleFromStore ?? false);
 
   // Peran yang menunya ditampilkan. Satu peran → tampilan seperti sebelumnya.
+  // Peran utama selalu di atas, peran tambahan menyusul dengan urutan tetap.
+  // Urutan ini TIDAK mengikuti peran aktif, supaya daftar menu tidak melompat
+  // saat pengguna berpindah halaman antar-peran.
   const daftarRole = useMemo(() => {
     const sumber = Array.isArray(roles) && roles.length > 0 ? roles : [role];
+    const utama = String(primaryRole || role || '').toLowerCase();
     const unik = [];
-    if (role && MENU_CONFIG[role] && !unik.includes(role)) unik.push(role);
-    sumber.forEach((r) => {
+    const tambah = (r) => {
       const bersih = typeof r === 'string' ? r.trim().toLowerCase() : '';
       if (bersih && MENU_CONFIG[bersih] && !unik.includes(bersih)) unik.push(bersih);
-    });
-    return unik;
-  }, [roles, role]);
+    };
 
-  // Menu tiap peran disusun berurutan. Item yang sama tidak ditampilkan dua
-  // kali walau beberapa peran memakainya (mis. Approve Bimbingan milik dosen
-  // dan koordinator). Pengecualian: "dashboard", karena tiap peran punya
-  // halaman ringkasan sendiri.
+    tambah(utama);
+    tambah(role);
+    sumber.forEach(tambah);
+    return unik;
+  }, [roles, role, primaryRole]);
+
+  const peranUtama = daftarRole[0] || null;
+
+  // Tiap peran dirender sebagai satu bagian. Halaman dashboard hanya muncul di
+  // bagian peran utama: peran tambahan dipakai untuk fitur tambahannya, jadi
+  // bagian yang tidak menambah apa pun tidak ditampilkan sama sekali.
   const bagian = useMemo(() => {
     const sudahAda = new Set();
-    const banyakPeran = daftarRole.length > 1;
-    const kunciItem = (role, item) => (item.id === 'dashboard' ? `${role}:dashboard` : item.id);
-    const belumTampil = (role, item) => {
-      const kunci = kunciItem(role, item);
-      if (sudahAda.has(kunci)) return false;
-      sudahAda.add(kunci);
+    const belumTampil = (item) => {
+      if (!item?.id || !item?.href || sudahAda.has(item.id)) return false;
+      sudahAda.add(item.id);
       return true;
     };
 
     return daftarRole
-      .map((r) => {
+      .map((r, urutan) => {
         const hideIds =
           r === 'kaprodi' && !hasKoordinatorRole
             ? KAPRODI_KOORDINATOR_MENU_IDS
             : undefined;
         const struktur = groupMenu(r, MENU_CONFIG[r] || [], { hideIds });
+        const utama = urutan === 0;
 
-        const standalone = struktur.standalone.filter((item) => belumTampil(r, item));
+        const standalone = struktur.standalone
+          .filter((item) => (utama || item.id !== 'dashboard') && belumTampil(item));
 
         const groups = struktur.groups
           .map((group) => ({
             ...group,
-            items: (group.items || []).filter((item) => belumTampil(r, item)),
+            items: (group.items || []).filter(belumTampil),
           }))
           .filter((group) => group.items.length > 0);
 
-        // Bagian peran lain yang hanya menyisakan tautan dashboard dirapatkan
-        // menjadi satu tautan berlabel peran, supaya tidak muncul beberapa item
-        // "Dashboard" yang identik.
-        if (banyakPeran && groups.length === 0 && standalone.length === 1 && standalone[0]?.id === 'dashboard') {
-          const namaSingkat = {
-            kaprodi: 'Kaprodi',
-            dosen: 'Dosen',
-            koordinator: 'Koordinator',
-            penguji: 'Penguji',
-            admin: 'Admin',
-            mahasiswa: 'Mahasiswa',
-          }[r] || ROLE_LABEL[r] || r;
+        return { role: r, utama, standalone, groups };
+      })
+      .map((sec, _urutan, semua) => {
+        // Peran tambahan yang tidak menambah menu apa pun tidak perlu tampil —
+        // inilah yang dulu memunculkan bagian berisi satu "Dashboard" saja.
+        if (!sec.utama && sec.standalone.length === 0 && sec.groups.length === 0) return null;
 
-          return {
-            role: r,
-            standalone: [{ ...standalone[0], label: `Dashboard ${namaSingkat}` }],
-            groups,
-            heading: null,
-          };
-        }
-
+        const banyakBagian = semua.filter(Boolean).length > 1;
         return {
-          role: r,
-          standalone,
-          groups,
-          heading: banyakPeran ? ROLE_LABEL[r] || r : null,
+          ...sec,
+          heading: banyakBagian
+            ? sec.utama
+              ? ROLE_LABEL[sec.role] || sec.role
+              : `${ROLE_LABEL[sec.role] || sec.role} · peran tambahan`
+            : null,
         };
       })
-      .filter((sec) => sec.standalone.length > 0 || sec.groups.length > 0);
+      .filter(Boolean);
   }, [daftarRole, hasKoordinatorRole]);
 
   const normalizedName = removeAcademicTitles(user?.nama || 'User');
   const displayName = normalizedName.split(',')[0]?.trim() || normalizedName;
-  const roleLabel = ROLE_LABEL[role] || role;
+  // Label identitas mengikuti peran utama. Saat sedang di ruang kerja peran
+  // tambahan, tambahkan penanda singkat supaya jelas sedang melihat apa.
+  const labelUtama = ROLE_LABEL[peranUtama] || peranUtama || role;
+  const roleLabel =
+    role && peranUtama && role !== peranUtama
+      ? `${labelUtama} · ${ROLE_LABEL[role] || role}`
+      : labelUtama;
   const initials = displayName
     .split(' ')
     .map((w) => w[0])
@@ -560,7 +566,7 @@ export function SidebarContent({
             standalone={sec.standalone}
             groups={sec.groups}
             heading={sec.heading}
-            divider={!sec.heading && daftarRole.length > 1}
+            divider={!sec.utama && Boolean(sec.heading)}
             collapsed={collapsed}
             pathname={pathname}
             notificationStats={notificationStats}
@@ -721,7 +727,7 @@ export function SidebarContent({
 }
 
 // Mobile Sidebar (Sheet - 264 px / w-[264px]) — NAV-5
-export function MobileSidebar({ role, roles, onSwitchRole, notificationStats = {} }) {
+export function MobileSidebar({ role, roles, primaryRole, onSwitchRole, notificationStats = {} }) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -746,6 +752,7 @@ export function MobileSidebar({ role, roles, onSwitchRole, notificationStats = {
         <SidebarContent
           role={role}
           roles={roles}
+          primaryRole={primaryRole}
           onSwitchRole={onSwitchRole}
           collapsed={false}
           onItemClick={() => setOpen(false)}
@@ -757,7 +764,7 @@ export function MobileSidebar({ role, roles, onSwitchRole, notificationStats = {
 }
 
 // Desktop Sidebar (collapsible - 72px collapsed / 264px expanded) — NAV-1 & §6.6
-export function DesktopSidebar({ role, roles, onSwitchRole, notificationStats = {} }) {
+export function DesktopSidebar({ role, roles, primaryRole, onSwitchRole, notificationStats = {} }) {
   const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
@@ -805,6 +812,7 @@ export function DesktopSidebar({ role, roles, onSwitchRole, notificationStats = 
       <SidebarContent
         role={role}
         roles={roles}
+        primaryRole={primaryRole}
         onSwitchRole={onSwitchRole}
         collapsed={collapsed}
         onToggle={toggleCollapsed}

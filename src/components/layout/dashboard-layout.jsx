@@ -249,6 +249,24 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
+  /**
+   * Peran utama pemilik akun. Dipakai untuk mengunci urutan sidebar: peran
+   * utama selalu di atas, peran tambahan menyusul. Nilainya TIDAK berubah saat
+   * pengguna membuka halaman peran lain, sehingga daftar menu tidak melompat.
+   */
+  const primaryRole = useMemo(() => {
+    const dariProfil = String(user?.activeRole || '').toLowerCase();
+    if (dariProfil && MENU_CONFIG[dariProfil]) return dariProfil;
+
+    const dariDaftar = Array.isArray(storeRoles) && storeRoles.length > 0
+      ? String(storeRoles[0]).toLowerCase()
+      : '';
+    if (dariDaftar && MENU_CONFIG[dariDaftar]) return dariDaftar;
+
+    const dariAktif = String(role || '').toLowerCase();
+    return MENU_CONFIG[dariAktif] ? dariAktif : null;
+  }, [user, storeRoles, role]);
+
   const availableRoles = useMemo(
     () => resolveAvailableRoles(currentRole, storeRoles, user),
     [currentRole, storeRoles, user]
@@ -524,6 +542,7 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
           <DesktopSidebar
             role={currentRole}
             roles={availableRoles}
+            primaryRole={primaryRole}
             onSwitchRole={handleRoleSwitch}
             notificationStats={notificationStats}
           />
@@ -538,6 +557,7 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
                   <MobileSidebar
                     role={currentRole}
                     roles={availableRoles}
+                    primaryRole={primaryRole}
                     onSwitchRole={handleRoleSwitch}
                     notificationStats={notificationStats}
                   />
