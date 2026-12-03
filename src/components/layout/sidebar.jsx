@@ -389,7 +389,24 @@ export function SidebarContent({
   // Peran utama selalu di atas, peran tambahan menyusul dengan urutan tetap.
   // Urutan ini TIDAK mengikuti peran aktif, supaya daftar menu tidak melompat
   // saat pengguna berpindah halaman antar-peran.
+  // Akun developer memegang semua peran, tetapi sidebarnya TIDAK boleh
+  // menampilkan seluruh menu sekaligus — cukup menu ruang kerja yang sedang
+  // dibuka. Peran diganti lewat pemilih peran di dashboard developer, dan
+  // sidebar langsung mengikuti peran tersebut.
+  const hanyaPeranAktif = useMemo(() => {
+    const sumber = Array.isArray(roles) ? roles : [];
+    return sumber
+      .filter((r) => typeof r === 'string')
+      .map((r) => r.trim().toLowerCase())
+      .includes('developer');
+  }, [roles]);
+
   const daftarRole = useMemo(() => {
+    const aktif = String(role || '').trim().toLowerCase();
+    if (hanyaPeranAktif) {
+      return aktif && MENU_CONFIG[aktif] ? [aktif] : [];
+    }
+
     const sumber = Array.isArray(roles) && roles.length > 0 ? roles : [role];
     const utama = String(primaryRole || role || '').toLowerCase();
     const unik = [];
@@ -402,7 +419,7 @@ export function SidebarContent({
     tambah(role);
     sumber.forEach(tambah);
     return unik;
-  }, [roles, role, primaryRole]);
+  }, [roles, role, primaryRole, hanyaPeranAktif]);
 
   const peranUtama = daftarRole[0] || null;
 
