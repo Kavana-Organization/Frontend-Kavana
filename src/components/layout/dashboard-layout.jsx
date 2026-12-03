@@ -245,6 +245,11 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
   const [notificationError, setNotificationError] = useState('');
   const [refreshVersion, setRefreshVersion] = useState(0);
 
+  // Pemilih peran dikendalikan manual supaya menutup segera setelah item
+  // dipilih. Sebelumnya menu dibiarkan terbuka oleh preventDefault pada
+  // onSelect, sehingga dropdown tetap menempel sesudah peran berganti.
+  const [dropdownPeranOpen, setDropdownPeranOpen] = useState(false);
+
   // Quick search (Ctrl/Cmd+K) state — NAV-8
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -619,7 +624,7 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
                     dashboard developer lebih dulu. Pengguna biasa tidak pernah
                     melihat kontrol ini. */}
                 {punyaPeranDeveloper && availableRoles.length > 1 && (
-                  <DropdownMenu>
+                  <DropdownMenu open={dropdownPeranOpen} onOpenChange={setDropdownPeranOpen}>
                     <DropdownMenuTrigger asChild>
                       <Button
                         type="button"
@@ -645,10 +650,10 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
                         <DropdownMenuItem
                           key={r}
                           data-testid={`role-switch-item-${r}`}
-                          onSelect={(event) => {
-                            // Radix memilih item lewat onSelect; tanpa preventDefault
-                            // menu ditutup lebih dulu sehingga navigasi bisa batal.
-                            event.preventDefault();
+                          onSelect={() => {
+                            // Tutup dropdown lebih dulu agar tidak menempel di
+                            // layar sesudah peran berganti, lalu pindah peran.
+                            setDropdownPeranOpen(false);
                             handleRoleSwitch(r, ROLE_DASHBOARD_ROUTE[r] || `/dashboard/${r}`);
                           }}
                           className="cursor-pointer justify-between rounded-lg px-3 py-2 text-sm text-[var(--text-strong)]"
