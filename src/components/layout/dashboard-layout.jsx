@@ -14,6 +14,7 @@ import {
   Minimize2,
   Search,
   ArrowRight,
+  Shield,
   LifeBuoy,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/auth-store';
@@ -330,17 +331,26 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
   };
 
   // Selaraskan peran aktif dengan segmen peran pada alamat halaman, supaya
-  // membuka /dashboard/dosen/... langsung lewat tautan atau bookmark tetap
-  // menampilkan menu peran yang benar.
+  // membuka /dashboard/dosen/... lewat tautan atau bookmark menampilkan menu
+  // peran yang benar.
+  //
+  // Efek ini sengaja hanya bergantung pada `pathname`. Bila peran ikut menjadi
+  // dependensi, mengganti peran secara manual (dropdown developer) memicu efek
+  // ini saat alamat lama masih terpasang, sehingga peran balik ke nilai semula
+  // dan navigasi dibatalkan.
   useEffect(() => {
     if (!pathname) return;
     const segmen = pathname.split('/').filter(Boolean);
     if (segmen[0] !== 'dashboard' || segmen.length < 2) return;
     const kandidat = String(segmen[1]).toLowerCase();
-    if (!availableRoles.includes(kandidat)) return;
-    if (kandidat === currentRole) return;
+    if (!MENU_CONFIG[kandidat]) return;
+
+    const { role: peranSekarang, roles: peranDimiliki } = useAuthStore.getState();
+    const daftar = Array.isArray(peranDimiliki) ? peranDimiliki.map((r) => String(r).toLowerCase()) : [];
+    if (!daftar.includes(kandidat)) return;
+    if (kandidat === String(peranSekarang).toLowerCase()) return;
     handleRoleSwitch(kandidat);
-  }, [pathname, availableRoles, currentRole]);
+  }, [pathname]);
 
   const pageTitle = useMemo(() => {
     const segments = pathname.split('/').filter(Boolean);
@@ -565,6 +575,53 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
                     Ctrl+K
                   </kbd>
                 </Button>
+
+                {/* Pemilih peran aktif — hanya untuk developer.
+                    Peran lain cukup memakai menu semua peran di sidebar. */}
+                {currentRole === 'developer' && availableRoles.length > 1 && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        data-testid="role-switcher"
+                        aria-label="Ganti peran aktif"
+                        className="ctp-focus h-11 gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] px-2.5 text-xs font-medium text-[var(--text-strong)] hover:bg-[var(--surface-sunken)]"
+                      >
+                        <Shield className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                        <span className="hidden sm:inline">{ROLE_LABEL[currentRole] || currentRole}</span>
+                        <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                      align="end"
+                      className="w-48 rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-1 shadow-overlay"
+                    >
+                      <DropdownMenuLabel className="px-3 py-1.5 text-xs text-[var(--text-muted)]">
+                        Peran Tersedia
+                      </DropdownMenuLabel>
+                      <DropdownMenuSeparator className="bg-[var(--line)]" />
+                      {availableRoles.map((r) => (
+                        <DropdownMenuItem
+                          key={r}
+                          data-testid={`role-switch-item-${r}`}
+                          onSelect={(event) => {
+                            // Radix memilih item lewat onSelect; tanpa preventDefault
+                            // menu ditutup lebih dulu sehingga navigasi bisa batal.
+                            event.preventDefault();
+                            handleRoleSwitch(r, ROLE_DASHBOARD_ROUTE[r] || `/dashboard/${r}`);
+                          }}
+                          className="cursor-pointer justify-between rounded-lg px-3 py-2 text-sm text-[var(--text-strong)]"
+                        >
+                          <span>{ROLE_LABEL[r] || r}</span>
+                          {r === currentRole && (
+                            <span className="h-2 w-2 rounded-full bg-[var(--accent)]" aria-hidden="true" />
+                          )}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
 
                 {/* Notifications */}
                 <DropdownMenu>
