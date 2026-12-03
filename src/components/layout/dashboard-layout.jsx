@@ -267,6 +267,21 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
     return MENU_CONFIG[dariAktif] ? dariAktif : null;
   }, [user, storeRoles, role]);
 
+  // Sesi developer ditandai oleh peran 'developer' pada akun, bukan oleh
+  // halaman aktif — lihat pemakaiannya pada pemilih peran di header.
+  const punyaPeranDeveloper = useMemo(() => {
+    const sumber = [];
+    if (Array.isArray(storeRoles)) sumber.push(...storeRoles);
+    if (Array.isArray(user?.roles)) sumber.push(...user.roles);
+    if (role) sumber.push(role);
+    if (user?.activeRole) sumber.push(user.activeRole);
+
+    return sumber
+      .filter((r) => typeof r === 'string')
+      .map((r) => r.trim().toLowerCase())
+      .includes('developer');
+  }, [storeRoles, user, role]);
+
   const availableRoles = useMemo(
     () => resolveAvailableRoles(currentRole, storeRoles, user),
     [currentRole, storeRoles, user]
@@ -596,9 +611,14 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
                   </kbd>
                 </Button>
 
-                {/* Pemilih peran aktif — hanya untuk developer.
-                    Peran lain cukup memakai menu semua peran di sidebar. */}
-                {currentRole === 'developer' && availableRoles.length > 1 && (
+                {/* Pemilih peran aktif — hanya untuk sesi developer.
+                    Penentunya SIAPA YANG LOGIN (punya peran developer), bukan
+                    halaman yang sedang dibuka. Dengan begitu developer tetap
+                    bisa berpindah peran saat sedang berada di ruang kerja admin,
+                    kaprodi, dosen, dan seterusnya, tanpa harus kembali ke
+                    dashboard developer lebih dulu. Pengguna biasa tidak pernah
+                    melihat kontrol ini. */}
+                {punyaPeranDeveloper && availableRoles.length > 1 && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
