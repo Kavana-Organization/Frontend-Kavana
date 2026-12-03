@@ -28,10 +28,11 @@ export function AuthGuard({ children, allowedRoles = [] }) {
       authAPI.getMe().then((result) => {
         if (result.ok && result.data) {
           setUser(result.data);
-        } else if (result.status === 401 && (result.code === 'UNAUTHORIZED' || result.code === 'SESSION_EXPIRED' || result.code === 'INVALID_TOKEN')) {
-          // Session/token definitely invalid — force re-login
+        } else if (result.status === 401 && (result.code === 'UNAUTHORIZED' || result.code === 'SESSION_EXPIRED' || result.code === 'INVALID_TOKEN' || result.code === 'TOKEN_REVOKED')) {
+          // Session/token invalid — mis. sudah logout, kedaluwarsa, atau dicabut
+          // karena password diganti. Halaman login menjelaskan alasannya.
           useAuthStore.getState().logout();
-          router.replace('/login');
+          router.replace(result.code === 'TOKEN_REVOKED' ? '/login?reason=expired' : '/login');
         }
         // For 404 or other errors (e.g. endpoint doesn't exist yet), silently ignore
       });
