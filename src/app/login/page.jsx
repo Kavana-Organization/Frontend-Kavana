@@ -65,6 +65,22 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
+  // Pesan sesi berakhir (mis. logout otomatis karena tidak ada aktivitas).
+  // Dibaca dari alamat, bukan useSearchParams, agar tidak perlu Suspense.
+  const [pesanSesi, setPesanSesi] = useState('');
+
+  useEffect(() => {
+    try {
+      const alasan = new URLSearchParams(window.location.search).get('reason');
+      if (alasan === 'idle') {
+        setPesanSesi('Sesi berakhir karena tidak ada aktivitas. Silakan masuk kembali.');
+      } else if (alasan === 'expired') {
+        setPesanSesi('Sesi Anda sudah berakhir. Silakan masuk kembali.');
+      }
+    } catch {
+      // alamat tidak terbaca: tidak ada pesan
+    }
+  }, []);
   const {
     register,
     handleSubmit: handleFormSubmit,
@@ -327,6 +343,16 @@ export default function LoginPage() {
               Gunakan email institusi atau NPM untuk masuk ke portal sesuai peran Anda.
             </CardDescription>
           </CardHeader>
+
+          {pesanSesi && (
+            <div
+              role="status"
+              data-testid="login-session-notice"
+              className="mx-5 mb-1 rounded-lg border border-[var(--line)] bg-[var(--surface-sunken)] px-3 py-2 text-xs text-[var(--text-body)] sm:mx-7"
+            >
+              {pesanSesi}
+            </div>
+          )}
 
           <CardContent className="px-5 pb-6 pt-3 sm:px-7">
             <form
