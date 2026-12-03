@@ -43,6 +43,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { LoadingState } from '@/components/shared/loading-state';
 import { EmptyState } from '@/components/shared/empty-state';
+import { ScopeBadge, pesanKosongLingkup, useLingkup } from '@/components/shared/scope-badge';
 import { useAuthStore } from '@/store/auth-store';
 import { apiRequest, kaprodiAPI, koordinatorAPI } from '@/lib/api';
 import { TITLE_MAP } from '@/lib/constants';
@@ -292,6 +293,7 @@ export default function RekapMahasiswaPage() {
   const router = useRouter();
   const pathname = usePathname();
   const { role } = useAuthStore();
+  const { lingkup } = useLingkup();
   const [loading, setLoading] = useState(true);
   const [list, setList] = useState([]);
   const [search, setSearch] = useState('');
@@ -523,7 +525,9 @@ export default function RekapMahasiswaPage() {
             ? 'Pantau rekapitulasi track, validasi akhir status ulang, dan konversi jalur RPL mahasiswa prodi.'
             : 'Rekapitulasi track, status proposal, dan dosen pembimbing mahasiswa.'
         }
-      />
+      >
+        <ScopeBadge />
+      </PageHeader>
 
       {/* Metric Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px bg-[var(--line)] border border-[var(--line)] rounded-xl overflow-hidden">
@@ -591,7 +595,10 @@ export default function RekapMahasiswaPage() {
             <EmptyState
               icon={Users}
               title={isKaprodi ? 'Belum ada data rekap mahasiswa untuk dipantau' : 'Tidak ada data mahasiswa'}
-              description="Data mahasiswa akan tampil di sini atau coba sesuaikan kata kunci pencarian Anda."
+              description={pesanKosongLingkup(
+                lingkup,
+                'Data mahasiswa akan tampil di sini atau coba sesuaikan kata kunci pencarian Anda.'
+              )}
             />
           ) : (
             <Table stackOnMobile>

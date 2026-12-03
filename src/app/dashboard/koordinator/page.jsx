@@ -37,6 +37,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { LoadingState } from '@/components/shared/loading-state';
 import { EmptyState, ErrorState } from '@/components/shared/empty-state';
+import { ScopeBadge } from '@/components/shared/scope-badge';
 import { useAuthStore } from '@/store/auth-store';
 import { koordinatorAPI } from '@/lib/api';
 import { TITLE_MAP } from '@/lib/constants';
@@ -188,7 +189,9 @@ export default function KoordinatorDashboard() {
       <PageHeader
         title={`Dashboard Koordinator · ${TITLE_MAP.dashboard || 'Ringkasan Kegiatan'}`}
         subtitle="Kontrol operasional: pantau kalender periode aktif, penempatan pembimbing belum lengkap, dan pemeriksaan jadwal sidang."
-      />
+      >
+        <ScopeBadge />
+      </PageHeader>
 
       {/* Metric Strip */}
       <div
