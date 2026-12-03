@@ -14,7 +14,6 @@ import {
   Minimize2,
   Search,
   ArrowRight,
-  Shield,
   LifeBuoy,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/auth-store';
@@ -307,17 +306,41 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const handleRoleSwitch = (nextRole) => {
-    if (!nextRole || nextRole === currentRole) return;
-    try {
-      sessionStorage.setItem('userRole', nextRole);
-    } catch {
-      // ignore storage errors
+  /**
+   * Mengubah peran aktif tanpa berpindah halaman.
+   *
+   * Sejak pemilih peran di header dihapus, peran aktif ditentukan oleh menu
+   * yang diklik dan oleh alamat halaman yang sedang dibuka (lihat efek di
+   * bawah). Ini hanya memengaruhi tampilan serta halaman yang dibuka; hak
+   * akses API tetap mengikuti peran pada token, jadi tidak ada perubahan izin.
+   */
+  const handleRoleSwitch = (nextRole, href = null) => {
+    if (!nextRole) return;
+    if (nextRole !== currentRole) {
+      try {
+        sessionStorage.setItem('userRole', nextRole);
+      } catch {
+        // ignore storage errors
+      }
+      useAuthStore.setState({ role: nextRole });
     }
-    useAuthStore.setState({ role: nextRole });
-    const targetHref = ROLE_DASHBOARD_ROUTE[nextRole] || `/dashboard/${nextRole}`;
-    router.push(targetHref);
+    // Menu milik peran lain: peran aktif sudah diganti, jadi halaman tujuan
+    // dibuka setelah status peran tersimpan.
+    if (href) router.push(href);
   };
+
+  // Selaraskan peran aktif dengan segmen peran pada alamat halaman, supaya
+  // membuka /dashboard/dosen/... langsung lewat tautan atau bookmark tetap
+  // menampilkan menu peran yang benar.
+  useEffect(() => {
+    if (!pathname) return;
+    const segmen = pathname.split('/').filter(Boolean);
+    if (segmen[0] !== 'dashboard' || segmen.length < 2) return;
+    const kandidat = String(segmen[1]).toLowerCase();
+    if (!availableRoles.includes(kandidat)) return;
+    if (kandidat === currentRole) return;
+    handleRoleSwitch(kandidat);
+  }, [pathname, availableRoles, currentRole]);
 
   const pageTitle = useMemo(() => {
     const segments = pathname.split('/').filter(Boolean);
@@ -488,7 +511,12 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
       <TooltipProvider delayDuration={300}>
         <div className="flex min-h-screen min-h-[100dvh] bg-transparent">
           {/* Desktop Sidebar (264px expanded / 72px collapsed) */}
-          <DesktopSidebar role={currentRole} notificationStats={notificationStats} />
+          <DesktopSidebar
+            role={currentRole}
+            roles={availableRoles}
+            onSwitchRole={handleRoleSwitch}
+            notificationStats={notificationStats}
+          />
 
           {/* Main Content */}
           <main className="min-w-0 flex-1 pb-10">
@@ -497,7 +525,12 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
               {/* Left: Mobile Sheet Trigger + Breadcrumb */}
               <div className="flex min-w-0 items-center gap-3">
                 <div className="lg:hidden">
-                  <MobileSidebar role={currentRole} notificationStats={notificationStats} />
+                  <MobileSidebar
+                    role={currentRole}
+                    roles={availableRoles}
+                    onSwitchRole={handleRoleSwitch}
+                    notificationStats={notificationStats}
+                  />
                 </div>
                 <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
                   <span className="truncate text-[var(--text-muted)]">{ROLE_LABEL[currentRole] || 'Dashboard'}</span>
@@ -532,47 +565,6 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
                     Ctrl+K
                   </kbd>
                 </Button>
-
-                {/* Multi-Role Switcher — NAV-7 */}
-                {availableRoles.length > 1 && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        data-testid="role-switcher"
-                        aria-label="Ganti peran aktif"
-                        className="ctp-focus h-11 gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] px-2.5 text-xs font-medium text-[var(--text-strong)] hover:bg-[var(--surface-sunken)]"
-                      >
-                        <Shield className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
-                        <span className="hidden sm:inline">{ROLE_LABEL[currentRole] || currentRole}</span>
-                        <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                      align="end"
-                      className="w-48 rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-1 shadow-overlay"
-                    >
-                      <DropdownMenuLabel className="px-3 py-1.5 text-xs text-[var(--text-muted)]">
-                        Peran Tersedia
-                      </DropdownMenuLabel>
-                      <DropdownMenuSeparator className="bg-[var(--line)]" />
-                      {availableRoles.map((r) => (
-                        <DropdownMenuItem
-                          key={r}
-                          data-testid={`role-switch-item-${r}`}
-                          onClick={() => handleRoleSwitch(r)}
-                          className="cursor-pointer justify-between rounded-lg px-3 py-2 text-sm text-[var(--text-strong)]"
-                        >
-                          <span>{ROLE_LABEL[r] || r}</span>
-                          {r === currentRole && (
-                            <span className="h-2 w-2 rounded-full bg-[var(--accent)]" aria-hidden="true" />
-                          )}
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
 
                 {/* Notifications */}
                 <DropdownMenu>

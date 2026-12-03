@@ -192,8 +192,154 @@ export function useSidebarGroups(role, groups = [], activeHref = '') {
   return { openIds, onToggle: handleToggle };
 }
 
+// Menu satu peran. Dipisah dari SidebarContent supaya sidebar dapat menampilkan
+// menu beberapa peran sekaligus (mis. kaprodi yang juga dosen pembimbing).
+function RoleMenuSection({
+  role,
+  activeRole,
+  standalone = [],
+  groups = [],
+  heading = null,
+  divider = false,
+  collapsed = false,
+  pathname = '',
+  notificationStats = {},
+  onItemClick,
+  onSwitchRole,
+}) {
+  const activeHref = useMemo(
+    () => resolveActiveHref(role, pathname, standalone, groups),
+    [role, pathname, standalone, groups]
+  );
+
+  const { openIds, onToggle: onToggleGroup } = useSidebarGroups(role, groups, activeHref);
+
+  const hitungBadge = (group) => {
+    if (!group.pendingKeys || !notificationStats) return 0;
+    return group.pendingKeys.reduce(
+      (sum, key) => sum + (Number(notificationStats[key]) || 0),
+      0
+    );
+  };
+
+  // Klik menu milik peran lain: peran aktif diganti lebih dulu, lalu navigasi
+  // diarahkan ke halaman tujuan. Tanpa ini, halaman tujuan bisa langsung
+  // mengembalikan pengguna ke dashboard peran sebelumnya.
+  const handleItemClick = (event, item) => {
+    onItemClick?.();
+    if (!activeRole || activeRole === role) return;
+    event?.preventDefault?.();
+    onSwitchRole?.(role, item?.href);
+  };
+
+  return (
+    <div className="space-y-1">
+      {heading && !collapsed && (
+        <div className="px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          {heading}
+        </div>
+      )}
+      {heading && collapsed ? <div className="mx-1 my-2 h-px bg-[var(--line)]" /> : null}
+      {divider && !collapsed ? <div className="mx-1 my-2 h-px bg-[var(--line)]" /> : null}
+
+        {/* Primary Standalone Item (e.g. Dashboard) */}
+        <div className="space-y-0.5">
+          {standalone.map((item) => {
+            const isActive = item.href === activeHref;
+            const Icon = item.icon;
+
+            if (collapsed) {
+              return (
+                <div key={item.id} className="flex justify-center py-0.5">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Link
+                        href={item.href}
+                        data-testid={`sidebar-link-${item.id}`}
+                        aria-current={isActive ? 'page' : undefined}
+                        aria-label={item.label}
+                        onClick={(event) => handleItemClick(event, item)}
+                        className={cn(
+                          'ctp-focus grid h-10 w-10 place-items-center rounded-lg transition-colors',
+                          isActive
+                            ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
+                            : 'text-[var(--text-muted)] hover:bg-[var(--surface-sunken)] hover:text-[var(--text-strong)]'
+                        )}
+                      >
+                        {Icon && <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} />}
+                      </Link>
+                    </TooltipTrigger>
+                    <TooltipContent
+                      side="right"
+                      className="rounded-lg border border-[var(--line)] bg-[var(--surface-raised)] text-xs font-medium text-[var(--text-strong)] shadow-overlay"
+                    >
+                      {item.label}
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+              );
+            }
+
+            return (
+              <Link
+                key={item.id}
+                href={item.href}
+                data-testid={`sidebar-link-${item.id}`}
+                aria-current={isActive ? 'page' : undefined}
+                onClick={(event) => handleItemClick(event, item)}
+                className={cn(
+                  'ctp-focus group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors',
+                  isActive
+                    ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
+                    : 'text-[var(--text-body)] hover:bg-[var(--surface-sunken)] hover:text-[var(--text-strong)]'
+                )}
+              >
+                {Icon && (
+                  <Icon
+                    className={cn(
+                      'h-[18px] w-[18px] shrink-0',
+                      isActive
+                        ? 'text-[var(--accent)]'
+                        : 'text-[var(--text-muted)] group-hover:text-[var(--text-strong)]'
+                    )}
+                    strokeWidth={1.75}
+                  />
+                )}
+                <span className="truncate flex-1">{item.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+
+        {/* Groups Divider */}
+        {groups.length > 0 && (
+          <div className={cn('my-2 h-px bg-[var(--line)]', collapsed && 'mx-1')} />
+        )}
+
+        {/* Collapsible Groups */}
+        <div className="space-y-1">
+          {groups.map((group) => (
+            <SidebarGroup
+              key={group.id}
+              group={group}
+              openIds={openIds}
+              onToggle={onToggleGroup}
+              collapsed={collapsed}
+              activeHref={activeHref}
+              badgeCount={hitungBadge(group)}
+              onItemClick={() => onItemClick?.()}
+              onNavigate={handleItemClick}
+            />
+          ))}
+        </div>
+    </div>
+  );
+}
+
 export function SidebarContent({
   role,
+  roles,
+  onSwitchRole,
   collapsed = false,
   onToggle,
   onItemClick,
@@ -235,30 +381,80 @@ export function SidebarContent({
       ? true
       : (kaprodiRoleFromApi ?? kaprodiRoleFromStore ?? false);
 
-  const menuStructure = useMemo(() => {
-    const hideIds =
-      role === 'kaprodi' && !hasKoordinatorRole
-        ? KAPRODI_KOORDINATOR_MENU_IDS
-        : undefined;
-    return groupMenu(role, MENU_CONFIG[role] || [], { hideIds });
-  }, [role, hasKoordinatorRole]);
+  // Peran yang menunya ditampilkan. Satu peran → tampilan seperti sebelumnya.
+  const daftarRole = useMemo(() => {
+    const sumber = Array.isArray(roles) && roles.length > 0 ? roles : [role];
+    const unik = [];
+    if (role && MENU_CONFIG[role] && !unik.includes(role)) unik.push(role);
+    sumber.forEach((r) => {
+      const bersih = typeof r === 'string' ? r.trim().toLowerCase() : '';
+      if (bersih && MENU_CONFIG[bersih] && !unik.includes(bersih)) unik.push(bersih);
+    });
+    return unik;
+  }, [roles, role]);
 
-  const activeHref = useMemo(
-    () =>
-      resolveActiveHref(
-        role,
-        pathname,
-        menuStructure.standalone,
-        menuStructure.groups
-      ),
-    [role, pathname, menuStructure]
-  );
+  // Menu tiap peran disusun berurutan. Item yang sama tidak ditampilkan dua
+  // kali walau beberapa peran memakainya (mis. Approve Bimbingan milik dosen
+  // dan koordinator). Pengecualian: "dashboard", karena tiap peran punya
+  // halaman ringkasan sendiri.
+  const bagian = useMemo(() => {
+    const sudahAda = new Set();
+    const banyakPeran = daftarRole.length > 1;
+    const kunciItem = (role, item) => (item.id === 'dashboard' ? `${role}:dashboard` : item.id);
+    const belumTampil = (role, item) => {
+      const kunci = kunciItem(role, item);
+      if (sudahAda.has(kunci)) return false;
+      sudahAda.add(kunci);
+      return true;
+    };
 
-  const { openIds, onToggle: handleGroupToggle } = useSidebarGroups(
-    role,
-    menuStructure.groups,
-    activeHref
-  );
+    return daftarRole
+      .map((r) => {
+        const hideIds =
+          r === 'kaprodi' && !hasKoordinatorRole
+            ? KAPRODI_KOORDINATOR_MENU_IDS
+            : undefined;
+        const struktur = groupMenu(r, MENU_CONFIG[r] || [], { hideIds });
+
+        const standalone = struktur.standalone.filter((item) => belumTampil(r, item));
+
+        const groups = struktur.groups
+          .map((group) => ({
+            ...group,
+            items: (group.items || []).filter((item) => belumTampil(r, item)),
+          }))
+          .filter((group) => group.items.length > 0);
+
+        // Bagian peran lain yang hanya menyisakan tautan dashboard dirapatkan
+        // menjadi satu tautan berlabel peran, supaya tidak muncul beberapa item
+        // "Dashboard" yang identik.
+        if (banyakPeran && groups.length === 0 && standalone.length === 1 && standalone[0]?.id === 'dashboard') {
+          const namaSingkat = {
+            kaprodi: 'Kaprodi',
+            dosen: 'Dosen',
+            koordinator: 'Koordinator',
+            penguji: 'Penguji',
+            admin: 'Admin',
+            mahasiswa: 'Mahasiswa',
+          }[r] || ROLE_LABEL[r] || r;
+
+          return {
+            role: r,
+            standalone: [{ ...standalone[0], label: `Dashboard ${namaSingkat}` }],
+            groups,
+            heading: null,
+          };
+        }
+
+        return {
+          role: r,
+          standalone,
+          groups,
+          heading: banyakPeran ? ROLE_LABEL[r] || r : null,
+        };
+      })
+      .filter((sec) => sec.standalone.length > 0 || sec.groups.length > 0);
+  }, [daftarRole, hasKoordinatorRole]);
 
   const normalizedName = removeAcademicTitles(user?.nama || 'User');
   const displayName = normalizedName.split(',')[0]?.trim() || normalizedName;
@@ -356,95 +552,22 @@ export function SidebarContent({
         onKeyDown={handleNavKeyDown}
         className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2.5 py-3"
       >
-        {/* Primary Standalone Item (e.g. Dashboard) */}
-        <div className="space-y-0.5">
-          {menuStructure.standalone.map((item) => {
-            const isActive = item.href === activeHref;
-            const Icon = item.icon;
-
-            if (collapsed) {
-              return (
-                <div key={item.id} className="flex justify-center py-0.5">
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Link
-                        href={item.href}
-                        data-testid={`sidebar-link-${item.id}`}
-                        aria-current={isActive ? 'page' : undefined}
-                        aria-label={item.label}
-                        onClick={() => onItemClick?.()}
-                        className={cn(
-                          'ctp-focus grid h-10 w-10 place-items-center rounded-lg transition-colors',
-                          isActive
-                            ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
-                            : 'text-[var(--text-muted)] hover:bg-[var(--surface-sunken)] hover:text-[var(--text-strong)]'
-                        )}
-                      >
-                        {Icon && <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} />}
-                      </Link>
-                    </TooltipTrigger>
-                    <TooltipContent
-                      side="right"
-                      className="rounded-lg border border-[var(--line)] bg-[var(--surface-raised)] text-xs font-medium text-[var(--text-strong)] shadow-overlay"
-                    >
-                      {item.label}
-                    </TooltipContent>
-                  </Tooltip>
-                </div>
-              );
-            }
-
-            return (
-              <Link
-                key={item.id}
-                href={item.href}
-                data-testid={`sidebar-link-${item.id}`}
-                aria-current={isActive ? 'page' : undefined}
-                onClick={() => onItemClick?.()}
-                className={cn(
-                  'ctp-focus group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors',
-                  isActive
-                    ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
-                    : 'text-[var(--text-body)] hover:bg-[var(--surface-sunken)] hover:text-[var(--text-strong)]'
-                )}
-              >
-                {Icon && (
-                  <Icon
-                    className={cn(
-                      'h-[18px] w-[18px] shrink-0',
-                      isActive
-                        ? 'text-[var(--accent)]'
-                        : 'text-[var(--text-muted)] group-hover:text-[var(--text-strong)]'
-                    )}
-                    strokeWidth={1.75}
-                  />
-                )}
-                <span className="truncate flex-1">{item.label}</span>
-              </Link>
-            );
-          })}
-        </div>
-
-        {/* Groups Divider */}
-        {menuStructure.groups.length > 0 && (
-          <div className={cn('my-2 h-px bg-[var(--line)]', collapsed && 'mx-1')} />
-        )}
-
-        {/* Collapsible Groups */}
-        <div className="space-y-1">
-          {menuStructure.groups.map((group) => (
-            <SidebarGroup
-              key={group.id}
-              group={group}
-              openIds={openIds}
-              onToggle={handleGroupToggle}
-              collapsed={collapsed}
-              activeHref={activeHref}
-              badgeCount={getGroupBadgeCount(group)}
-              onItemClick={onItemClick}
-            />
-          ))}
-        </div>
+        {bagian.map((sec) => (
+          <RoleMenuSection
+            key={sec.role}
+            role={sec.role}
+            activeRole={role}
+            standalone={sec.standalone}
+            groups={sec.groups}
+            heading={sec.heading}
+            divider={!sec.heading && daftarRole.length > 1}
+            collapsed={collapsed}
+            pathname={pathname}
+            notificationStats={notificationStats}
+            onItemClick={onItemClick}
+            onSwitchRole={onSwitchRole}
+          />
+        ))}
       </nav>
 
       {/* Footer: User Identity, Support, Logout, Collapse Toggle */}
@@ -598,7 +721,7 @@ export function SidebarContent({
 }
 
 // Mobile Sidebar (Sheet - 264 px / w-[264px]) — NAV-5
-export function MobileSidebar({ role, notificationStats = {} }) {
+export function MobileSidebar({ role, roles, onSwitchRole, notificationStats = {} }) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -622,6 +745,8 @@ export function MobileSidebar({ role, notificationStats = {} }) {
         <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
         <SidebarContent
           role={role}
+          roles={roles}
+          onSwitchRole={onSwitchRole}
           collapsed={false}
           onItemClick={() => setOpen(false)}
           notificationStats={notificationStats}
@@ -632,7 +757,7 @@ export function MobileSidebar({ role, notificationStats = {} }) {
 }
 
 // Desktop Sidebar (collapsible - 72px collapsed / 264px expanded) — NAV-1 & §6.6
-export function DesktopSidebar({ role, notificationStats = {} }) {
+export function DesktopSidebar({ role, roles, onSwitchRole, notificationStats = {} }) {
   const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
@@ -679,6 +804,8 @@ export function DesktopSidebar({ role, notificationStats = {} }) {
     >
       <SidebarContent
         role={role}
+        roles={roles}
+        onSwitchRole={onSwitchRole}
         collapsed={collapsed}
         onToggle={toggleCollapsed}
         notificationStats={notificationStats}
