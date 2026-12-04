@@ -9,6 +9,7 @@ import { MENU_CONFIG, ROLE_DASHBOARD_ROUTE } from './constants';
 export const KAPRODI_KOORDINATOR_MENU_IDS = new Set([
   'separator-koordinator',
   'kelola-periode',
+  'luaran-proyek',
   'validasi-proposal',
   'approve-pembimbing',
 ]);
@@ -62,13 +63,14 @@ export const GROUP_DEFS = {
       {
         id: 'bimbingan-dan-sidang',
         label: 'Bimbingan dan Sidang',
-        ids: ['bimbingan', 'laporan', 'hasil', 'revisi-sidang'],
+        ids: ['bimbingan', 'laporan', 'luaran', 'hasil', 'revisi-sidang'],
         defaultOpen: false,
         pendingKeys: [
           'bimbingan',
           'bimbingan-online',
           'laporan',
           'upload-laporan-sidang',
+          'luaran',
           'hasil',
           'nilai-hasil-akhir',
           'revisi-sidang',
@@ -96,9 +98,9 @@ export const GROUP_DEFS = {
       {
         id: 'sidang',
         label: 'Sidang',
-        ids: ['laporan-approve', 'revisi-approve'],
+        ids: ['laporan-approve', 'luaran-approve', 'revisi-approve'],
         defaultOpen: false,
-        pendingKeys: ['laporan-approve', 'revisi-approve'],
+        pendingKeys: ['laporan-approve', 'luaran-approve', 'revisi-approve'],
       },
       {
         id: 'akun',
@@ -115,9 +117,9 @@ export const GROUP_DEFS = {
       {
         id: 'periode-dan-proposal',
         label: 'Periode dan Proposal',
-        ids: ['kelola-periode', 'validasi-proposal', 'approve-pembimbing'],
+        ids: ['kelola-periode', 'luaran-proyek', 'validasi-proposal', 'approve-pembimbing'],
         defaultOpen: true,
-        pendingKeys: ['kelola-periode', 'validasi-proposal', 'approve-pembimbing'],
+        pendingKeys: ['kelola-periode', 'luaran-proyek', 'validasi-proposal', 'approve-pembimbing'],
       },
       {
         id: 'mahasiswa-dan-sidang',
@@ -130,9 +132,9 @@ export const GROUP_DEFS = {
       {
         id: 'dosen-pembimbing',
         label: 'Dosen Pembimbing',
-        ids: ['mahasiswa-bimbingan', 'bimbingan-approve', 'laporan-approve', 'revisi-approve'],
+        ids: ['mahasiswa-bimbingan', 'bimbingan-approve', 'laporan-approve', 'luaran-approve', 'revisi-approve'],
         defaultOpen: false,
-        pendingKeys: ['mahasiswa-bimbingan', 'bimbingan-approve', 'laporan-approve', 'revisi-approve'],
+        pendingKeys: ['mahasiswa-bimbingan', 'bimbingan-approve', 'laporan-approve', 'luaran-approve', 'revisi-approve'],
       },
       {
         id: 'akun',
@@ -160,16 +162,16 @@ export const GROUP_DEFS = {
       {
         id: 'periode-dan-proposal',
         label: 'Periode dan Proposal',
-        ids: ['kelola-periode', 'validasi-proposal', 'approve-pembimbing'],
+        ids: ['kelola-periode', 'luaran-proyek', 'validasi-proposal', 'approve-pembimbing'],
         defaultOpen: false,
-        pendingKeys: ['kelola-periode', 'validasi-proposal', 'approve-pembimbing'],
+        pendingKeys: ['kelola-periode', 'luaran-proyek', 'validasi-proposal', 'approve-pembimbing'],
       },
       {
         id: 'persetujuan',
         label: 'Persetujuan',
-        ids: ['mahasiswa-bimbingan', 'bimbingan-approve', 'laporan-approve', 'revisi-approve'],
+        ids: ['mahasiswa-bimbingan', 'bimbingan-approve', 'laporan-approve', 'luaran-approve', 'revisi-approve'],
         defaultOpen: false,
-        pendingKeys: ['mahasiswa-bimbingan', 'bimbingan-approve', 'laporan-approve', 'revisi-approve'],
+        pendingKeys: ['mahasiswa-bimbingan', 'bimbingan-approve', 'laporan-approve', 'luaran-approve', 'revisi-approve'],
       },
       {
         id: 'prodi-dan-dosen',
