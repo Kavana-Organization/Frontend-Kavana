@@ -53,7 +53,7 @@ export default function LuaranDosenPage() {
   const judul = TITLE_MAP['luaran-approve'] || 'Persetujuan Luaran';
 
   const muat = useCallback(async () => {
-    const res = await apiRequest('/api/dosen/luaran');
+    const res = await apiRequest('/api/dosen/luaran', { skipCache: true });
     if (!res.ok) {
       toast.error(res.error || 'Gagal memuat pengumpulan luaran');
       setMemuat(false);

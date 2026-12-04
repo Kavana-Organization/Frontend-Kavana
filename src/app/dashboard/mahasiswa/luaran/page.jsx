@@ -168,7 +168,7 @@ export default function LuaranMahasiswaPage() {
   const judul = TITLE_MAP.luaran || 'Luaran Proyek';
 
   const muat = useCallback(async () => {
-    const res = await apiRequest('/api/mahasiswa/luaran');
+    const res = await apiRequest('/api/mahasiswa/luaran', { skipCache: true });
     if (!res.ok) {
       toast.error(res.error || 'Gagal memuat luaran');
       setMemuat(false);

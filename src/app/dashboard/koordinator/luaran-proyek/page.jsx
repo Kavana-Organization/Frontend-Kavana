@@ -75,7 +75,7 @@ export default function LuaranProyekPage() {
       setPeriode(null);
       return;
     }
-    const res = await apiRequest(`/api/koordinator/luaran?jadwal_id=${encodeURIComponent(id)}`);
+    const res = await apiRequest(`/api/koordinator/luaran?jadwal_id=${encodeURIComponent(id)}`, { skipCache: true });
     if (!res.ok) {
       toast.error(res.error || 'Gagal memuat luaran');
       setLuaran([]);
@@ -90,7 +90,7 @@ export default function LuaranProyekPage() {
       setProgres([]);
       return;
     }
-    const res = await apiRequest(`/api/koordinator/luaran/progres?jadwal_id=${encodeURIComponent(id)}`);
+    const res = await apiRequest(`/api/koordinator/luaran/progres?jadwal_id=${encodeURIComponent(id)}`, { skipCache: true });
     setProgres(res.ok && Array.isArray(res.data?.daftar) ? res.data.daftar : []);
   }, []);
 
