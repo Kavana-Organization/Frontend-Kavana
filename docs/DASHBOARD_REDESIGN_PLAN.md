@@ -176,7 +176,7 @@ Dibuang: kartu menu (sudah ada di sidebar).
 | **P0** | Endpoint ringkas + field baru (`mahasiswa/ringkasan`, `penguji/ringkasan`, `luaran` di stats dosen/koordinator) + unit test | 1–2 hari | **Selesai 7 Des 2026** (`8990304`) |
 | **P1** | Dashboard Mahasiswa + Dosen (paling sering dipakai) | 2–3 hari | **Selesai 7 Des 2026** (`f9c776e`, backend `c4b9e42`) |
 | **P2** | Dashboard Koordinator + Penguji | 2 hari | **Selesai 7 Des 2026** (`bc9ec54`, backend `33dd807`) |
-| **P3** | Dashboard Kaprodi + Admin + Developer | 1–2 hari | belum |
+| **P3** | Dashboard Kaprodi + Admin + Developer | 1–2 hari | **Selesai 7 Des 2026** (`32c79c7`, backend `48b380c`) |
 | **P4** | Hapus kode mati, ukur performa, dokumentasi (DESIGN.md + PRD) | 1 hari | belum |
 
 Setiap fase: `npm run guard`, `next build`, uji Playwright pada 360 px & 1366 px, lalu commit terpisah.
@@ -290,3 +290,21 @@ Tambahan backend: `koordinator/stats` kini mengirim `periode` dan `antrean`; ked
 
 Verifikasi: `next build` sukses, `npm run guard` bersih, lint 0 error, Playwright 1366 px (blok tampil, baris sidang + tombol Nilai tampil), data uji sidang/role/password di DB uji dikembalikan seperti semula.
 Catatan: cache 30 detik pada `penguji/ringkasan` sempat membuat uji UI pertama menampilkan keadaan kosong — bukan bug, hilang setelah cache kedaluwarsa.
+
+## 15. Catatan implementasi P3 (selesai)
+
+| Dashboard | Sebelum | Sesudah |
+|---|---|---|
+| Kaprodi | 383 baris, 3 request | 170 baris, **1 request** (`/api/kaprodi/stats`) |
+| Admin | 323 baris, 1 request | 192 baris, 1 request (`/api/admin/stats`) |
+| Developer | tampilan kesehatan penuh | 214 baris, **1 request** (`/api/developer/ringkasan`) |
+
+Blok kaprodi: 4 angka utama prodi · sebaran per track (satu-satunya grafik di dashboard) · ActionPanel "Perlu perhatian" dari `by_status`.
+Blok admin: perlu tindakan (belum ganti sandi, identitas dosen belum lengkap, angkatan kosong, akun nonaktif) · aktivitas akademik berjalan · pintasan. Grafik batang lama admin dihapus sesuai prinsip "maksimal satu grafik, hanya kaprodi".
+Blok developer: kesehatan sistem (status, latensi DB, uptime, memori, pil integrasi + migrasi) · cadangan terakhir · daftar perlu perhatian.
+
+Backend baru: `GET /api/developer/ringkasan` (menggabungkan `statusMigrasi`, `statusIntegrasi`, `ringkasanCadangan`, ping DB, uptime/memori) sehingga dashboard developer tetap satu permintaan.
+
+Verifikasi: `next build` sukses, `npm run guard` bersih, lint 0 error, uji Playwright 1366 px (12/12 blok tampil) dan 360 px (kaprodi & developer tanpa gulir mendatar; admin sempat meluber 405 px lalu diperbaiki dengan `min-w-0`/`flex-1` pada baris tindakan).
+Catatan: grafik kaprodi sempat dicurigai kosong saat diperiksa secara visual; pengukuran DOM menunjukkan batang benar-benar tergambar (`getBBox` 383×47 px, `fill` terhitung `rgb(34,54,79)`) — label sumbu X juga ada. Nilai kecil karena data uji hanya 1 enrollment proyek3.
+Produksi: developer/ringkasan 200 (cadangan 7, migrasi 10/10), kaprodi sebaran nyata (proyek2:1, proyek3:10), admin needs_attention (33 belum ganti sandi, 9 dosen tanpa TTD).
