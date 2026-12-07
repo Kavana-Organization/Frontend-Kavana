@@ -175,7 +175,7 @@ Dibuang: kartu menu (sudah ada di sidebar).
 |---|---|---|---|
 | **P0** | Endpoint ringkas + field baru (`mahasiswa/ringkasan`, `penguji/ringkasan`, `luaran` di stats dosen/koordinator) + unit test | 1–2 hari | **Selesai 7 Des 2026** (`8990304`) |
 | **P1** | Dashboard Mahasiswa + Dosen (paling sering dipakai) | 2–3 hari | **Selesai 7 Des 2026** (`f9c776e`, backend `c4b9e42`) |
-| **P2** | Dashboard Koordinator + Penguji | 2 hari | belum |
+| **P2** | Dashboard Koordinator + Penguji | 2 hari | **Selesai 7 Des 2026** (`bc9ec54`, backend `33dd807`) |
 | **P3** | Dashboard Kaprodi + Admin + Developer | 1–2 hari | belum |
 | **P4** | Hapus kode mati, ukur performa, dokumentasi (DESIGN.md + PRD) | 1 hari | belum |
 
@@ -275,3 +275,18 @@ Yang dihapus: tabel dokumen + filter dokumen, daftar aktivitas bimbingan, tabel 
 
 Verifikasi: `next build` sukses, `npm run guard` bersih, lint 0 error, uji Playwright 1366 px & 360 px (tanpa gulir mendatar), screenshot diperiksa manual.
 Catatan produksi: mahasiswa pada periode yang punya luaran wajib ("Laporan") kini melihat CTA **Lengkapi Luaran** — sesuai aturan gate sidang.
+
+## 14. Catatan implementasi P2 (selesai)
+
+| Dashboard | Sebelum | Sesudah |
+|---|---|---|
+| Koordinator | 516 baris, 4 request | 222 baris, **1 request** (`/api/koordinator/stats`) |
+| Penguji | 326 baris, 2 request | 141 baris, **1 request** (`/api/penguji/ringkasan`) |
+
+Blok koordinator: periode aktif + sisa hari (ditandai bila <=7 hari) · tiga angka tindakan (validasi proposal / belum ada pembimbing / luaran belum lengkap) · ActionPanel 5 antrean terlama · status bentrok jadwal.
+Blok penguji: sidang terdekat (maks 3) dengan tombol Nilai · jumlah sidang lewat yang belum dinilai.
+
+Tambahan backend: `koordinator/stats` kini mengirim `periode` dan `antrean`; keduanya tunduk pada lingkup penugasan (`assigned_semesters` / `assigned_tracks`), sehingga koordinator tanpa penugasan mendapat nilai kosong yang konsisten, bukan data seluruh prodi.
+
+Verifikasi: `next build` sukses, `npm run guard` bersih, lint 0 error, Playwright 1366 px (blok tampil, baris sidang + tombol Nilai tampil), data uji sidang/role/password di DB uji dikembalikan seperti semula.
+Catatan: cache 30 detik pada `penguji/ringkasan` sempat membuat uji UI pertama menampilkan keadaan kosong — bukan bug, hilang setelah cache kedaluwarsa.
