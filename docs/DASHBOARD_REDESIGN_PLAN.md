@@ -308,3 +308,22 @@ Backend baru: `GET /api/developer/ringkasan` (menggabungkan `statusMigrasi`, `st
 Verifikasi: `next build` sukses, `npm run guard` bersih, lint 0 error, uji Playwright 1366 px (12/12 blok tampil) dan 360 px (kaprodi & developer tanpa gulir mendatar; admin sempat meluber 405 px lalu diperbaiki dengan `min-w-0`/`flex-1` pada baris tindakan).
 Catatan: grafik kaprodi sempat dicurigai kosong saat diperiksa secara visual; pengukuran DOM menunjukkan batang benar-benar tergambar (`getBBox` 383×47 px, `fill` terhitung `rgb(34,54,79)`) — label sumbu X juga ada. Nilai kecil karena data uji hanya 1 enrollment proyek3.
 Produksi: developer/ringkasan 200 (cadangan 7, migrasi 10/10), kaprodi sebaran nyata (proyek2:1, proyek3:10), admin needs_attention (33 belum ganti sandi, 9 dosen tanpa TTD).
+
+## 16. Hasil akhir (P4)
+
+| Dashboard | Baris sebelum | Baris sesudah | Permintaan API sebelum → sesudah |
+|---|---|---|---|
+| Mahasiswa | 870 | **295** | 4 → 1 |
+| Dosen | 466 | **202** | 4 → 1 |
+| Penguji | 326 | **141** | 2 → 1 |
+| Koordinator | 516 | **222** | 4 → 1 |
+| Kaprodi | 383 | **170** | 3 → 1 |
+| Admin | 323 | **190** | 1 → 1 |
+| Developer | 5 (+1049 komponen kesehatan) | **214** | 0 → 1 |
+| **Total** | 2.889 | **1.434 (-50%)** | 18 → **7** |
+
+Setiap dashboard kini **tepat satu permintaan** (`getSize` tidak lagi 18 panggilan berlapis), maksimal 4 blok, maksimal satu grafik (hanya kaprodi), dan tabel maksimal 5 baris.
+
+Pembersihan: grafik batang admin dihapus, tabel dokumen/aktivitas/bimbingan duplikat dibuang, `developer-client.jsx` tetap dipakai halaman Health/Logs/Devices (tidak diubah), tidak ada pola kartu bertumpuk yang tersisa.
+
+Verifikasi akhir: `next build` sukses · `npm run guard` bersih · lint 0 error · Playwright 1366 px & 360 px untuk seluruh dashboard · produksi: 7 endpoint ringkas merespons 200 (`mahasiswa`, `dosen/stats`, `penguji`, `koordinator/stats`, `kaprodi/stats`, `admin/stats`, `developer/ringkasan`).
