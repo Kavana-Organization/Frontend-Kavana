@@ -174,7 +174,7 @@ Dibuang: kartu menu (sudah ada di sidebar).
 | Fase | Isi | Estimasi | Status |
 |---|---|---|---|
 | **P0** | Endpoint ringkas + field baru (`mahasiswa/ringkasan`, `penguji/ringkasan`, `luaran` di stats dosen/koordinator) + unit test | 1–2 hari | **Selesai 7 Des 2026** (`8990304`) |
-| **P1** | Dashboard Mahasiswa + Dosen (paling sering dipakai) | 2–3 hari | belum |
+| **P1** | Dashboard Mahasiswa + Dosen (paling sering dipakai) | 2–3 hari | **Selesai 7 Des 2026** (`f9c776e`, backend `c4b9e42`) |
 | **P2** | Dashboard Koordinator + Penguji | 2 hari | belum |
 | **P3** | Dashboard Kaprodi + Admin + Developer | 1–2 hari | belum |
 | **P4** | Hapus kode mati, ukur performa, dokumentasi (DESIGN.md + PRD) | 1 hari | belum |
@@ -260,3 +260,18 @@ Hasil uji:
 - produksi: mahasiswa dengan bimbingan 8/8 → `tahap: sidang`, `syarat_sidang.siap: true`; admin melihat `mahasiswa_belum_ganti_sandi: 33` dan `dosen_tanpa_tanda_tangan: 9`.
 
 Belum ada perubahan UI — P1 akan memakai endpoint ini.
+
+## 13. Catatan implementasi P1 (selesai)
+
+| Dashboard | Sebelum | Sesudah |
+|---|---|---|
+| Mahasiswa | 870 baris, 4 request daftar | 300 baris, **1 request** (`/api/mahasiswa/ringkasan`) |
+| Dosen | 466 baris, 4 request | 200 baris, **1 request** (`/api/dosen/stats` + `antrean`) |
+
+Blok mahasiswa: posisi alur + 1 CTA · progres bimbingan (x/8, sesi terakhir, peringatan mandek) · syarat sidang (bimbingan/laporan/luaran) · jadwal sidang.
+Blok dosen: 3 kartu antrean (logbook/laporan/luaran) · ActionPanel 5 pengajuan terlama · kondisi mahasiswa bimbingan (total, siap sidang, mandek >14 hari).
+
+Yang dihapus: tabel dokumen + filter dokumen, daftar aktivitas bimbingan, tabel lengkap mahasiswa bimbingan (semuanya sudah ada di menunya).
+
+Verifikasi: `next build` sukses, `npm run guard` bersih, lint 0 error, uji Playwright 1366 px & 360 px (tanpa gulir mendatar), screenshot diperiksa manual.
+Catatan produksi: mahasiswa pada periode yang punya luaran wajib ("Laporan") kini melihat CTA **Lengkapi Luaran** — sesuai aturan gate sidang.
