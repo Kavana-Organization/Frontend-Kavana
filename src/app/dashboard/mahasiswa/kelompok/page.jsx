@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Users, UserPlus, Plus, AlertTriangle, CheckCircle2, Clock, Search } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -10,11 +10,13 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Field } from '@/components/ui/field';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/layout/page-header';
 import { LoadingState } from '@/components/shared/loading-state';
 import { EmptyState } from '@/components/shared/empty-state';
 import { useAuthStore } from '@/store/auth-store';
 import { mahasiswaAPI } from '@/lib/api';
+import { formatAcademicDate } from '@/lib/status-tone';
 
 const TRACK_LABELS = {
   proyek1: 'Proyek 1',
@@ -24,6 +26,55 @@ const TRACK_LABELS = {
   'proyek-2': 'Proyek 2',
   'proyek-3': 'Proyek 3',
 };
+
+const STATUS_UNDANGAN = {
+  pending: 'Menunggu', accepted: 'Diterima', rejected: 'Ditolak',
+  expired: 'Kedaluwarsa', cancelled: 'Dibatalkan',
+};
+
+const AKSI = {
+  terima: { judul: 'Terima undangan?', tombol: 'Terima', sukses: 'Undangan diterima.' },
+  tolak: { judul: 'Tolak undangan?', tombol: 'Tolak', sukses: 'Undangan ditolak.' },
+  batalkan: { judul: 'Batalkan undangan?', tombol: 'Batalkan undangan', sukses: 'Undangan dibatalkan.' },
+  keluar: { judul: 'Keluar dari kelompok?', tombol: 'Keluar dari kelompok', sukses: 'Anda sudah keluar dari kelompok.' },
+};
+
+function DaftarUndangan({ masuk = false, rows, onAction }) {
+  return (
+    <Card variant="muted">
+      <CardHeader><CardTitle>{masuk ? 'Undangan Masuk' : 'Undangan Terkirim'}</CardTitle></CardHeader>
+      <CardContent className="space-y-3">
+        {rows.length === 0 && <p className="text-sm text-[var(--text-muted)]">Belum ada undangan.</p>}
+        {rows.map((row) => (
+          <div key={row.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[var(--line)] p-3">
+            <div className="min-w-0 space-y-1">
+              <p className="font-medium break-words">{masuk ? row.pengundang_nama : row.diundang_nama}</p>
+              <p className="text-sm text-[var(--text-muted)]">
+                {TRACK_LABELS[row.kelompok_track] || row.kelompok_track}
+                {row.periode_nama && ` · ${row.periode_nama}`}
+              </p>
+              {row.status === 'pending' && (
+                <p className="text-sm text-[var(--text-muted)]">Berlaku sampai {formatAcademicDate(row.kedaluwarsa_pada, { withTime: true })}</p>
+              )}
+              {row.alasan_penolakan && <p className="text-sm break-words">{row.alasan_penolakan}</p>}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline">{STATUS_UNDANGAN[row.status]}</Badge>
+              {row.status === 'pending' && (masuk ? (
+                <>
+                  <Button size="sm" onClick={() => onAction({ tipe: 'terima', row })}>Terima</Button>
+                  <Button size="sm" variant="outline" onClick={() => onAction({ tipe: 'tolak', row })}>Tolak</Button>
+                </>
+              ) : (
+                <Button size="sm" variant="outline" onClick={() => onAction({ tipe: 'batalkan', row })}>Batalkan</Button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
 
 function getInitials(name) {
   return (name || '?')
@@ -45,52 +96,92 @@ export default function KelompokPage() {
   const [available, setAvailable] = useState([]);
   const [newName, setNewName] = useState('');
   const [creating, setCreating] = useState(false);
+  const [enrollments, setEnrollments] = useState([]);
+  const [selectedEnrollment, setSelectedEnrollment] = useState('');
+  const [invitations, setInvitations] = useState({ masuk: [], keluar: [] });
+  const [leaveState, setLeaveState] = useState({ allowed: false, blocks: [] });
+  const [partnerNpm, setPartnerNpm] = useState('');
+  const [action, setAction] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const loadData = useCallback(async () => {
+    try {
+      const profileRes = await mahasiswaAPI.getProfile();
+      const profile = profileRes.data?.data || profileRes.data || {};
+      const projects = (profile.enrollments || []).filter((row) => TRACK_LABELS[row.track]);
+      const enrollment = projects.find((row) => row.id === selectedEnrollment) || projects[0];
+      const track = enrollment?.track || profile.track || null;
+      setEnrollments(projects);
+      setUserTrack(track);
+
+      const kelRes = await mahasiswaAPI.getMyKelompok(enrollment?.id);
+      if (kelRes.ok) {
+        const kData = kelRes.data?.data || kelRes.data || {};
+        setInvitations({ masuk: kData.undangan_masuk || [], keluar: kData.undangan_keluar || [] });
+        setMyKelompok(kData.kelompok || null);
+        setMembers(kData.anggota || []);
+        setLeaveState({ allowed: kData.bisa_keluar, blocks: kData.blokir_keluar || [] });
+        if (!kData.kelompok && TRACK_LABELS[track]) {
+          const availableGroups = await mahasiswaAPI.getAvailableKelompok(enrollment?.id);
+          setAvailable(availableGroups.ok && Array.isArray(availableGroups.data) ? availableGroups.data : []);
+        } else {
+          setAvailable([]);
+        }
+      } else {
+        toast.error(kelRes.error || 'Gagal memuat kelompok');
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedEnrollment]);
 
   useEffect(() => {
     if (role && role !== 'mahasiswa') {
       router.replace(`/dashboard/${role}`);
       return;
     }
-    loadData();
-  }, [role, router]);
+    Promise.resolve().then(loadData);
+  }, [role, router, loadData]);
 
-  const loadData = async () => {
-    setLoading(true);
+  const enrollment = enrollments.find((row) => row.id === selectedEnrollment) || enrollments[0];
+  const hasPending = invitations.keluar.some((row) => row.status === 'pending');
+
+  const handleInvite = async (event) => {
+    event.preventDefault();
+    setBusy(true);
     try {
-      const profileRes = await mahasiswaAPI.getProfile();
-      const p = (profileRes.data?.data && typeof profileRes.data.data === 'object')
-        ? profileRes.data.data
-        : (profileRes.data || {});
-      const track = p.track;
-      if (track) setUserTrack(track);
-
-      if (!track) {
-        setLoading(false);
-        return;
-      }
-      if (String(track).startsWith('internship')) {
-        setLoading(false);
-        return;
-      }
-
-      const kelRes = await mahasiswaAPI.getMyKelompok();
-      const kData = (kelRes.data?.data && typeof kelRes.data.data === 'object')
-        ? kelRes.data.data
-        : (kelRes.data || {});
-      if (kelRes.ok && kData?.kelompok) {
-        setMyKelompok(kData.kelompok);
-        setMembers(kData.anggota || []);
+      const response = await mahasiswaAPI.undangKelompok(partnerNpm.trim(), enrollment?.id);
+      if (response.ok) {
+        setPartnerNpm('');
+        toast.success(`Undangan terkirim ke ${response.data.diundang.nama}.`);
       } else {
-        const availRes = await mahasiswaAPI.getAvailableKelompok();
-        const aData = (availRes.data?.data && Array.isArray(availRes.data.data))
-          ? availRes.data.data
-          : (Array.isArray(availRes.data) ? availRes.data : []);
-        if (availRes.ok) setAvailable(aData);
+        toast.error(response.error || 'Gagal mengirim undangan.');
       }
-    } catch (err) {
-      console.error(err);
+      await loadData();
     } finally {
-      setLoading(false);
+      setBusy(false);
+    }
+  };
+
+  const confirmAction = async () => {
+    if (!action) return;
+    const handlers = {
+      terima: mahasiswaAPI.terimaUndangan,
+      tolak: mahasiswaAPI.tolakUndangan,
+      batalkan: mahasiswaAPI.batalkanUndangan,
+      keluar: mahasiswaAPI.keluarKelompok,
+    };
+    setBusy(true);
+    try {
+      const response = await handlers[action.tipe](action.row?.id || enrollment?.id);
+      if (response.ok) toast.success(AKSI[action.tipe].sukses);
+      else toast.error(response.error || 'Gagal memperbarui undangan.');
+      setAction(null);
+      await loadData();
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -101,7 +192,7 @@ export default function KelompokPage() {
     }
     setCreating(true);
     try {
-      const res = await mahasiswaAPI.createKelompok(newName.trim());
+      const res = await mahasiswaAPI.createKelompok(newName.trim(), enrollment?.id);
       if (res.ok) {
         toast.success('Kelompok berhasil dibuat!');
         setNewName('');
@@ -118,7 +209,7 @@ export default function KelompokPage() {
 
   const handleJoin = async (id) => {
     try {
-      const res = await mahasiswaAPI.joinKelompok(id);
+      const res = await mahasiswaAPI.joinKelompok(id, enrollment?.id);
       if (res.ok) {
         toast.success('Berhasil bergabung ke kelompok!');
         loadData();
@@ -134,45 +225,6 @@ export default function KelompokPage() {
     return <LoadingState variant="dashboard" label="Memuat data kelompok" />;
   }
 
-  // No track selected
-  if (!userTrack) {
-    return (
-      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
-        <PageHeader
-          title="Kelompok Proyek"
-          subtitle="Bentuk atau bergabung dengan kelompok proyek untuk semester aktif."
-        />
-        <EmptyState
-          icon={AlertTriangle}
-          title="Track Belum Dipilih"
-          description="Pilih track terlebih dahulu sebelum membuat atau bergabung ke kelompok proyek."
-          action={
-            <Button onClick={() => router.push('/dashboard/mahasiswa/track')} className="min-h-[44px]">
-              Pilih Track
-            </Button>
-          }
-        />
-      </motion.div>
-    );
-  }
-
-  // Internship track
-  if (userTrack.startsWith('internship')) {
-    return (
-      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
-        <PageHeader
-          title="Kelompok Proyek"
-          subtitle="Informasi keikutsertaan kelompok akademik."
-        />
-        <EmptyState
-          icon={Users}
-          title="Track Internship (Individu)"
-          description="Internship dilakukan secara individual di perusahaan mitra. Anda tidak perlu membentuk atau bergabung ke kelompok proyek."
-        />
-      </motion.div>
-    );
-  }
-
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
@@ -182,10 +234,74 @@ export default function KelompokPage() {
     >
       <PageHeader
         title="Kelompok Proyek"
-        subtitle="Kelola tim kelompok proyek atau bergabung dengan kelompok yang masih memerlukan anggota."
+        subtitle="Kelola kelompok proyek dan undangan untuk bergabung."
       />
 
+      <DaftarUndangan masuk rows={invitations.masuk} onAction={setAction} />
+      <DaftarUndangan rows={invitations.keluar} onAction={setAction} />
+
+      <Dialog open={Boolean(action)} onOpenChange={(open) => { if (!open && !busy) setAction(null); }}>
+        {action && (
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{AKSI[action.tipe].judul}</DialogTitle>
+              <DialogDescription>
+                {action.tipe === 'keluar' ? myKelompok?.nama : (
+                  <>
+                    Undangan {TRACK_LABELS[action.row.kelompok_track] || action.row.kelompok_track}
+                    {action.row.periode_nama && ` · ${action.row.periode_nama}`}.
+                    {action.tipe === 'terima' && (
+                      <> Anda akan bergabung dengan {action.row.pengundang_nama} ({action.row.pengundang_npm})
+                        {action.row.kelompok_nama ? ` di ${action.row.kelompok_nama}` : ' dalam kelompok baru'}.</>
+                    )}
+                  </>
+                )}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" disabled={busy} onClick={() => setAction(null)}>Kembali</Button>
+              <Button disabled={busy} onClick={confirmAction}>{AKSI[action.tipe].tombol}</Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
+
+      {!TRACK_LABELS[userTrack] && (
+        <EmptyState
+          icon={userTrack ? Users : AlertTriangle}
+          title={userTrack ? 'Track Internship (Individu)' : 'Track Belum Dipilih'}
+          description={userTrack ? 'Internship dilakukan secara individual.' : 'Anda bisa memilih track atau menerima undangan proyek yang masuk.'}
+          action={!userTrack && <Button onClick={() => router.push('/dashboard/mahasiswa/track')}>Pilih Track</Button>}
+        />
+      )}
+
+      {enrollments.length > 1 && (
+        <Field label="Track kelompok">
+          {(a11y) => (
+            <select {...a11y} value={enrollment.id} onChange={(event) => setSelectedEnrollment(event.target.value)}
+              className="min-h-[44px] w-full rounded-md border border-[var(--line)] bg-[var(--surface-raised)] px-3">
+              {enrollments.map((row) => <option key={row.id} value={row.id}>{TRACK_LABELS[row.track]}</option>)}
+            </select>
+          )}
+        </Field>
+      )}
+
+      {enrollment && !hasPending && members.length < 2 && (!myKelompok || leaveState.allowed) && (
+        <Card variant="muted">
+          <CardHeader><CardTitle>Undang Partner</CardTitle></CardHeader>
+          <CardContent>
+            <form onSubmit={handleInvite} className="space-y-3">
+              <Field label="NPM partner" required>
+                {(a11y) => <Input {...a11y} required value={partnerNpm} maxLength={32} onChange={(event) => setPartnerNpm(event.target.value)} />}
+              </Field>
+              <Button type="submit" disabled={busy || !partnerNpm.trim()}>Kirim undangan</Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
       {/* My Kelompok Section */}
+      {TRACK_LABELS[userTrack] && (
       <Card variant="muted">
         <CardHeader>
           <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -250,6 +366,15 @@ export default function KelompokPage() {
                   </p>
                 )}
               </div>
+              {leaveState.allowed && (
+                <Button variant="outline" onClick={() => setAction({ tipe: 'keluar' })}>Keluar dari kelompok</Button>
+              )}
+              {leaveState.blocks.length > 0 && (
+                <div className="space-y-1 text-sm text-[var(--text-muted)]">
+                  <p className="font-medium">Keluar dari kelompok diblokir</p>
+                  <ul className="list-disc pl-5">{leaveState.blocks.map((item) => <li key={item.kode}>{item.alasan}</li>)}</ul>
+                </div>
+              )}
             </div>
           ) : (
             <EmptyState
@@ -260,8 +385,9 @@ export default function KelompokPage() {
           )}
         </CardContent>
       </Card>
+      )}
 
-      {!myKelompok && (
+      {TRACK_LABELS[userTrack] && !myKelompok && (
         <>
           {/* Create Group */}
           <Card variant="muted">

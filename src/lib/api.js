@@ -157,8 +157,11 @@ export async function apiRequest(endpoint, options = {}) {
             console.error(`API Error (${endpoint}):`, data);
             // Handle new standardized error format: { error: { code, message, request_id } }
             const errorMsg = data?.error?.message || data?.message || 'Request failed';
-            const errorCode = data?.error?.code || null;
-            return { ok: false, error: errorMsg, code: errorCode, status: response.status };
+            const errorCode = data?.error?.code || data?.code || null;
+            return {
+                ok: false, error: errorMsg, code: errorCode, status: response.status,
+                ...(data?.blokir_keluar && { details: data.blokir_keluar }),
+            };
         }
 
         const result = { ok: true, data };
@@ -306,6 +309,15 @@ export const developerAPI = {
 // MAHASISWA API
 // ========================================
 
+async function ubahUndangan(path, method, body) {
+    const result = await apiRequest(`/api/mahasiswa/kelompok${path}`, {
+        method,
+        ...(body && { body: JSON.stringify(body) }),
+    });
+    if (result.ok) triggerMutationEvent(REALTIME_EVENTS.KELOMPOK_CHANGED);
+    return result;
+}
+
 export const mahasiswaAPI = {
     getProfile: () => apiRequest('/api/mahasiswa/profile'),
 
@@ -349,26 +361,37 @@ export const mahasiswaAPI = {
             return result;
         }),
 
-    createKelompok: (nama) =>
+    createKelompok: (nama, enrollment_id) =>
         apiRequest('/api/mahasiswa/kelompok', {
             method: 'POST',
-            body: JSON.stringify({ nama }),
+            body: JSON.stringify({ nama, enrollment_id }),
         }).then((result) => {
             if (result.ok) triggerMutationEvent(REALTIME_EVENTS.KELOMPOK_CHANGED);
             return result;
         }),
 
-    joinKelompok: (kelompok_id) =>
+    joinKelompok: (kelompok_id, enrollment_id) =>
         apiRequest('/api/mahasiswa/kelompok/join', {
             method: 'POST',
-            body: JSON.stringify({ kelompok_id }),
+            body: JSON.stringify({ kelompok_id, enrollment_id }),
         }).then((result) => {
             if (result.ok) triggerMutationEvent(REALTIME_EVENTS.KELOMPOK_CHANGED);
             return result;
         }),
 
-    getMyKelompok: () => apiRequest('/api/mahasiswa/kelompok'),
-    getAvailableKelompok: () => apiRequest('/api/mahasiswa/kelompok/available'),
+    getMyKelompok: (enrollmentId) => apiRequest(
+        '/api/mahasiswa/kelompok' + (enrollmentId ? `?enrollment_id=${encodeURIComponent(enrollmentId)}` : ''),
+        { skipCache: true },
+    ),
+    getUndanganKelompok: () => apiRequest('/api/mahasiswa/kelompok/undangan', { skipCache: true }),
+    undangKelompok: (npm, enrollment_id) => ubahUndangan('/undang', 'POST', { npm, enrollment_id }),
+    terimaUndangan: (id) => ubahUndangan(`/undangan/${encodeURIComponent(id)}/terima`, 'POST', {}),
+    tolakUndangan: (id) => ubahUndangan(`/undangan/${encodeURIComponent(id)}/tolak`, 'POST', {}),
+    batalkanUndangan: (id) => ubahUndangan(`/undangan/${encodeURIComponent(id)}`, 'DELETE'),
+    keluarKelompok: (enrollment_id) => ubahUndangan('/leave', 'POST', { enrollment_id }),
+    getAvailableKelompok: (enrollmentId) => apiRequest(
+        '/api/mahasiswa/kelompok/available' + (enrollmentId ? `?enrollment_id=${encodeURIComponent(enrollmentId)}` : ''),
+    ),
     getPeriodeAktif: () => apiRequest('/api/mahasiswa/periode-aktif'),
     getDosenList: () => apiRequest('/api/mahasiswa/dosen/list'),
     getMyLaporan: () => apiRequest('/api/mahasiswa/laporan'),

@@ -92,6 +92,9 @@ export const EVENT_PREFIX_MAP = Object.freeze({
   [REALTIME_EVENTS.KELOMPOK_CHANGED]: [
     '/api/mahasiswa/profile',
     '/api/mahasiswa/kelompok',
+    '/api/mahasiswa/periode-aktif',
+    '/api/mahasiswa/ringkasan',
+    '/api/notifications',
     '/api/koordinator/',
     '/api/kaprodi/',
   ],

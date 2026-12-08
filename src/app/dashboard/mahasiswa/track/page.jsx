@@ -23,6 +23,7 @@ import { LoadingState } from '@/components/shared/loading-state';
 import { EmptyState } from '@/components/shared/empty-state';
 import { useAuthStore } from '@/store/auth-store';
 import { mahasiswaAPI } from '@/lib/api';
+import { formatAcademicDate } from '@/lib/status-tone';
 import { cn } from '@/lib/utils';
 
 const API_TRACK_LABELS = {
@@ -69,11 +70,16 @@ export default function TrackPage() {
   const [companyName, setCompanyName] = useState('');
   const [companyAddress, setCompanyAddress] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [pendingInvite, setPendingInvite] = useState(null);
+  const [cancellingInvite, setCancellingInvite] = useState(false);
 
   useEffect(() => {
     const checkAndLoad = async () => {
       try {
-        const profileRes = await mahasiswaAPI.getProfile();
+        const [profileRes, invites] = await Promise.all([
+          mahasiswaAPI.getProfile(), mahasiswaAPI.getUndanganKelompok(),
+        ]);
+        if (invites.ok) setPendingInvite(invites.data.keluar?.find((row) => row.status === 'pending') || null);
         if (profileRes.ok) {
           setJalur(profileRes.data?.jalur || 'regular');
         }
@@ -101,7 +107,8 @@ export default function TrackPage() {
           const enrolledTracks = enrolls.map((e) => e.track);
           const unenrolledTracks = eligibleTracks.filter((t) => !enrolledTracks.includes(t));
 
-          if (elig.length > 0 && unenrolledTracks.length === 0) {
+          if (elig.length > 0 && unenrolledTracks.length === 0
+            && !invites.data?.keluar?.some((row) => row.status === 'pending')) {
             toast.info('Semua track yang tersedia sudah Anda ambil');
             router.replace('/dashboard/mahasiswa');
             return;
@@ -160,7 +167,16 @@ export default function TrackPage() {
       const res = await mahasiswaAPI.setTrack(selectedTrack, partnerNpm || null);
       if (res.ok) {
         toast.success(`${API_TRACK_LABELS[selectedTrack] || selectedTrack} berhasil dipilih!`);
-        if (track?.type === 'proyek' && !res.data?.matched) {
+        if (res.data?.undangan) {
+          const { id, diundang, kedaluwarsa_pada } = res.data.undangan;
+          setPendingInvite({ id, diundang_nama: diundang.nama, kedaluwarsa_pada });
+          setActiveEnrollments((current) => [...current, {
+            id: res.data.enrollment_id, track: selectedTrack, enrollment_type: res.data.enrollment_type,
+          }]);
+          setSelectedTrack(null);
+          setPartnerNpm('');
+        } else if (track?.type === 'proyek' && !res.data?.matched) {
+          if (res.data?.undangan_error) toast.warning(res.data.undangan_error.message);
           router.push('/dashboard/mahasiswa/kelompok');
         } else {
           router.push('/dashboard/mahasiswa');
@@ -172,6 +188,23 @@ export default function TrackPage() {
       toast.error('Terjadi kesalahan jaringan');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const cancelInvite = async () => {
+    setCancellingInvite(true);
+    try {
+      const response = await mahasiswaAPI.batalkanUndangan(pendingInvite.id);
+      if (response.ok) {
+        setPendingInvite(null);
+        toast.success('Undangan dibatalkan.');
+      } else {
+        toast.error(response.error || 'Gagal membatalkan undangan.');
+        const refreshed = await mahasiswaAPI.getUndanganKelompok();
+        if (refreshed.ok) setPendingInvite(refreshed.data.keluar?.find((row) => row.status === 'pending') || null);
+      }
+    } finally {
+      setCancellingInvite(false);
     }
   };
 
@@ -190,6 +223,20 @@ export default function TrackPage() {
         title="Proyek & Internship"
         subtitle="Pilih jalur track akademik yang sesuai dengan semester berjalan dan pemenuhan syarat kurikulum."
       />
+
+      {pendingInvite && (
+        <Card variant="muted">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <div>
+              <p className="font-medium">Undangan terkirim ke {pendingInvite.diundang_nama}</p>
+              <p className="text-sm text-[var(--text-muted)]">
+                Berlaku sampai {formatAcademicDate(pendingInvite.kedaluwarsa_pada, { withTime: true })}
+              </p>
+            </div>
+            <Button variant="outline" disabled={cancellingInvite} onClick={cancelInvite}>Batalkan undangan</Button>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Active Enrollments Banner */}
       {activeEnrollments.length > 0 && (
@@ -350,7 +397,7 @@ export default function TrackPage() {
                     {track?.type === 'proyek' ? (
                       <Field
                         label="NPM Partner (opsional)"
-                        hint="Jika diisi, kelompok otomatis terbentuk saat partner mendaftar dengan NPM Anda."
+                        hint="Jika diisi, partner mendapat undangan dan dapat menerimanya tanpa memilih track sendiri."
                       >
                         <Input
                           placeholder="Masukkan NPM partner (opsional)"
