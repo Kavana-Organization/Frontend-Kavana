@@ -65,6 +65,7 @@ test.describe('QA v2.1 Remediations — Structural & Unit Contracts', () => {
       'login-email',
       'login-password',
       'login-submit',
+      'login-session-notice',
       'developer-device-section',
       'turnstile-fallback',
     ]) {
@@ -77,20 +78,19 @@ test.describe('QA v2.1 Remediations — Structural & Unit Contracts', () => {
     expect(loginSource).toContain('Password wajib diisi');
   });
 
-  test('INC-012: kaprodi/page.jsx lazy-loads kaprodi-angkatan-chart via next/dynamic and next.config.mjs enables optimizePackageImports', () => {
+  test('INC-012: kaprodi/page.jsx lazy-loads kaprodi-track-chart via next/dynamic and next.config.mjs enables optimizePackageImports', () => {
     const kaprodiPagePath = path.join(ROOT, 'src/app/dashboard/kaprodi/page.jsx');
     const kaprodiSource = fs.readFileSync(kaprodiPagePath, 'utf8');
 
     expect(kaprodiSource).not.toMatch(/from\s+['"]recharts['"]/);
     expect(kaprodiSource).toContain("from 'next/dynamic'");
-    expect(kaprodiSource).toContain('./kaprodi-angkatan-chart');
+    expect(kaprodiSource).toContain('./kaprodi-track-chart');
     expect(kaprodiSource).toContain('ssr: false');
-    expect(kaprodiSource).toContain('data-testid="kaprodi-cohort-companion-table"');
 
-    const chartPath = path.join(ROOT, 'src/app/dashboard/kaprodi/kaprodi-angkatan-chart.jsx');
+    const chartPath = path.join(ROOT, 'src/app/dashboard/kaprodi/kaprodi-track-chart.jsx');
     expect(fs.existsSync(chartPath)).toBe(true);
     const chartSource = fs.readFileSync(chartPath, 'utf8');
-    expect(chartSource).toContain('export default function KaprodiAngkatanChart');
+    expect(chartSource).toContain('export default function KaprodiTrackChart');
     expect(chartSource).toContain('ResponsiveContainer');
     expect(chartSource).toContain('BarChart');
 

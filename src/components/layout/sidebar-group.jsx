@@ -19,6 +19,7 @@ export function SidebarGroup({
   activeHref = '',
   badgeCount = 0,
   onItemClick,
+  onNavigate,
 }) {
   const isOpen = Boolean(openIds[group.id]);
   const groupHasActive = Boolean(group.items?.some((item) => item.href === activeHref));
@@ -148,9 +149,10 @@ export function SidebarGroup({
                       href={item.href}
                       data-testid={`sidebar-link-${item.id}`}
                       aria-current={isActive ? 'page' : undefined}
-                      onClick={() => {
+                      onClick={(event) => {
                         setFlyoutOpen(false);
                         onItemClick?.();
+                        onNavigate?.(event, item);
                       }}
                       className={cn(
                         'ctp-focus group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm transition-colors',
@@ -250,7 +252,10 @@ export function SidebarGroup({
                 href={item.href}
                 data-testid={`sidebar-link-${item.id}`}
                 aria-current={isActive ? 'page' : undefined}
-                onClick={() => onItemClick?.()}
+                onClick={(event) => {
+                  onItemClick?.();
+                  onNavigate?.(event, item);
+                }}
                 className={cn(
                   'ctp-focus group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors',
                   isActive

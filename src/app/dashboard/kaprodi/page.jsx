@@ -1,363 +1,154 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
-import { AlertTriangle, ArrowRight, BarChart3, Shield, Users } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { ActionPanel } from '@/components/ui/action-panel';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { PageHeader } from '@/components/layout/page-header';
-import { StatusBadge } from '@/components/shared/status-badge';
 import { LoadingState } from '@/components/shared/loading-state';
-import { EmptyState, ErrorState } from '@/components/shared/empty-state';
-import { useAuthStore } from '@/store/auth-store';
+import { ErrorState } from '@/components/shared/empty-state';
 import { kaprodiAPI } from '@/lib/api';
 
-const KaprodiAngkatanChart = dynamic(() => import('./kaprodi-angkatan-chart'), {
+const KaprodiTrackChart = dynamic(() => import('./kaprodi-track-chart'), {
   ssr: false,
   loading: () => (
-    <div className="h-[240px] w-full animate-pulse rounded-lg bg-[var(--surface-sunken)]" />
+    <div
+      className="h-56 w-full rounded-lg bg-[var(--surface-sunken)]"
+      aria-hidden="true"
+    />
   ),
 });
 
+const LABEL_TRACK = {
+  proyek1: 'Proyek 1',
+  proyek2: 'Proyek 2',
+  proyek3: 'Proyek 3',
+  internship1: 'Internship 1',
+  internship2: 'Internship 2',
+};
+
+/**
+ * Dashboard kaprodi: gambar besar prodi dalam tiga blok — angka utama, sebaran
+ * per track (satu-satunya grafik di dashboard), dan hal yang perlu perhatian.
+ * Satu permintaan: GET /api/kaprodi/stats.
+ */
+
+function Angka({ label, nilai, keterangan }) {
+  return (
+    <div className="rounded-lg border border-[var(--line)] bg-[var(--surface-raised)] p-3">
+      <p className="font-mono text-2xl font-semibold tabular-nums text-[var(--text-strong)]">{nilai}</p>
+      <p className="mt-0.5 text-sm text-[var(--text-body)]">{label}</p>
+      {keterangan ? <p className="text-xs text-[var(--text-muted)]">{keterangan}</p> : null}
+    </div>
+  );
+}
+
 export default function KaprodiDashboard() {
-  const router = useRouter();
-  const { role } = useAuthStore();
+  const [memuat, setMemuat] = useState(true);
+  const [galat, setGalat] = useState(null);
   const [stats, setStats] = useState(null);
-  const [totalKoordinator, setTotalKoordinator] = useState(0);
-  const [mahasiswaList, setMahasiswaList] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [widgetErrors, setWidgetErrors] = useState({
-    stats: false,
-    mahasiswa: false,
-  });
 
-  const loadDashboard = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [statsRes, koordinatorRes, mhsRes] = await Promise.all([
-        kaprodiAPI.getStats().catch(() => ({ ok: false })),
-        kaprodiAPI.getKoordinatorList().catch(() => ({ ok: false })),
-        kaprodiAPI.getMahasiswaList?.({ grouped: false }).catch(() => ({ ok: false })) ??
-          Promise.resolve({ ok: false }),
-      ]);
-
-      if (statsRes?.ok) {
-        setStats(statsRes.data);
-        setWidgetErrors((prev) => ({ ...prev, stats: false }));
-      } else {
-        setWidgetErrors((prev) => ({ ...prev, stats: true }));
-      }
-
-      if (koordinatorRes?.ok) {
-        const koordinatorList = Array.isArray(koordinatorRes.data) ? koordinatorRes.data : [];
-        const activeKoordinator = koordinatorList.filter((k) => Boolean(k?.is_koordinator)).length;
-        setTotalKoordinator(activeKoordinator);
-      }
-
-      if (mhsRes?.ok) {
-        setMahasiswaList(Array.isArray(mhsRes.data) ? mhsRes.data : []);
-        setWidgetErrors((prev) => ({ ...prev, mahasiswa: false }));
-      }
-    } catch (err) {
-      console.error('Error:', err);
-    } finally {
-      setLoading(false);
+  const muat = useCallback(async () => {
+    setMemuat(true);
+    setGalat(null);
+    const res = await kaprodiAPI.getStats().catch(() => ({ ok: false }));
+    if (!res?.ok) {
+      setGalat(res?.error || 'Ringkasan prodi gagal dimuat');
+      setMemuat(false);
+      return;
     }
+    setStats(res.data);
+    setMemuat(false);
   }, []);
 
   useEffect(() => {
-    if (role && role !== 'kaprodi') {
-      router.replace(`/dashboard/${role}`);
-      return;
-    }
-    loadDashboard();
-  }, [loadDashboard, role, router]);
+    muat();
+  }, [muat]);
 
-  const totalMahasiswa = stats?.total_mahasiswa || 0;
-  const totalDosen = stats?.total_dosen || 0;
-  const lulusSemesterIni = stats?.lulus_semester_ini || 0;
-  const kelulusan = totalMahasiswa ? Math.round((lulusSemesterIni / totalMahasiswa) * 100) : 0;
+  if (memuat) return <LoadingState label="Memuat dashboard kaprodi" />;
+  if (galat) return <ErrorState title="Dashboard gagal dimuat" description={galat} onRetry={muat} />;
 
-  const trendData = useMemo(() => {
-    const byAngkatan = stats?.by_angkatan || {};
-    return Object.entries(byAngkatan)
-      .map(([angkatan, count]) => ({ name: String(angkatan), v: Number(count) || 0 }))
-      .sort((a, b) => Number(a.name) - Number(b.name));
-  }, [stats]);
+  const byStatus = stats?.by_status || {};
+  const sebaran = (Array.isArray(stats?.sebaran_track) ? stats.sebaran_track : [])
+    .filter((baris) => Number(baris.total) > 0)
+    .map((baris) => ({
+      nama: LABEL_TRACK[baris.track] || baris.track,
+      total: Number(baris.total) || 0,
+      selesai: Number(baris.selesai) || 0,
+    }));
 
-  // DD-1 & DD-2: Raw-data degradation for students needing attention / pending approval
-  const attentionList = useMemo(() => {
-    return (Array.isArray(mahasiswaList) ? mahasiswaList : []).filter(
-      (m) =>
-        m?.repeat_required ||
-        !m?.track ||
-        m?.status_proposal === 'pending' ||
-        (m?.status_proposal === 'approved' && !m?.dosen_id && !m?.dosen_nama)
-    );
-  }, [mahasiswaList]);
-
-  if (loading) {
-    return <LoadingState variant="dashboard" label="Memuat dashboard kepala prodi" />;
-  }
+  const perhatian = [
+    Number(byStatus['Menunggu Track'] || 0) > 0 && {
+      id: 'tanpa-track',
+      title: `${byStatus['Menunggu Track']} mahasiswa belum masuk track`,
+      meta: 'Belum ada enrollment aktif pada semester berjalan.',
+      actionLabel: 'Lihat',
+      href: '/dashboard/kaprodi/daftar-mahasiswa',
+    },
+    Number(byStatus['Proposal Pending'] || 0) > 0 && {
+      id: 'proposal-pending',
+      title: `${byStatus['Proposal Pending']} proposal menunggu validasi`,
+      meta: 'Menunggu persetujuan koordinator.',
+      actionLabel: 'Tinjau',
+      href: '/dashboard/kaprodi/validasi-proposal',
+    },
+    Number(byStatus['Sedang Bimbingan'] || 0) > 0 && {
+      id: 'bimbingan',
+      title: `${byStatus['Sedang Bimbingan']} mahasiswa sedang bimbingan`,
+      meta: 'Pantau logbook dan laporan yang menunggu persetujuan.',
+      actionLabel: 'Pantau',
+      href: '/dashboard/kaprodi/bimbingan-approve',
+    },
+  ].filter(Boolean);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
-        title="Dashboard Kepala Prodi · Monitoring & Rekap Prodi"
-        subtitle="Ringkasan analitik: pantau capaian kelulusan, sebaran angkatan, mahasiswa perlu perhatian, dan wewenang koordinator."
+        title="Dashboard"
+        subtitle={
+          Number(stats?.siap_sidang || 0) > 0
+            ? `${stats.siap_sidang} mahasiswa sudah memenuhi syarat sidang.`
+            : 'Belum ada mahasiswa yang memenuhi syarat sidang.'
+        }
       />
 
-      {/* Metric Strip */}
-      <div
-        data-testid="kaprodi-metric-strip"
-        data-source="kaprodiAPI.getStats + kaprodiAPI.getKoordinatorList"
-        className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-[var(--line)] border border-[var(--line)] rounded-xl overflow-hidden"
-      >
-        <div className="bg-[var(--surface-raised)] p-4 sm:p-5">
-          <p className="text-xs font-medium text-[var(--text-muted)]">Total Mahasiswa</p>
-          <p className="mt-1 text-2xl font-semibold text-[var(--text-strong)] font-mono tabular-nums">
-            {totalMahasiswa}
-          </p>
-        </div>
-        <div className="bg-[var(--surface-raised)] p-4 sm:p-5">
-          <p className="text-xs font-medium text-[var(--text-muted)]">Dosen Pembimbing</p>
-          <p className="mt-1 text-2xl font-semibold text-[hsl(var(--ctp-blue))] font-mono tabular-nums">
-            {totalDosen}
-          </p>
-        </div>
-        <div className="bg-[var(--surface-raised)] p-4 sm:p-5">
-          <p className="text-xs font-medium text-[var(--text-muted)]">Koordinator Aktif</p>
-          <p className="mt-1 text-2xl font-semibold text-[var(--text-strong)] font-mono tabular-nums">
-            {totalKoordinator}
-          </p>
-        </div>
-        <div className="bg-[var(--surface-raised)] p-4 sm:p-5">
-          <p className="text-xs font-medium text-[var(--text-muted)]">Tingkat Kelulusan</p>
-          <p className="mt-1 text-2xl font-semibold text-[hsl(var(--ctp-green))] font-mono tabular-nums">
-            {kelulusan}%
-          </p>
-        </div>
-      </div>
+      {/* 1. Angka utama prodi */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base text-[var(--text-strong)]">Kondisi prodi</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <Angka label="Mahasiswa aktif" nilai={Number(stats?.mahasiswa_aktif || 0)} keterangan={`${Number(stats?.total_mahasiswa || 0)} terdaftar`} />
+          <Angka label="Dosen" nilai={Number(stats?.total_dosen || 0)} />
+          <Angka label="Siap sidang" nilai={Number(stats?.siap_sidang || 0)} />
+          <Angka label="Lulus semester ini" nilai={Number(stats?.lulus_semester_ini || 0)} />
+        </CardContent>
+      </Card>
 
-      {/* Chart + Companion Data Table (DV-1..3) + Program Overview */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Card variant="muted" className="xl:col-span-2 min-w-0" data-source="kaprodiAPI.getStats (by_angkatan)">
-          <CardHeader>
-            <CardTitle className="text-[var(--text-strong)]">Rekap Distribusi Angkatan</CardTitle>
-            <CardDescription className="text-[var(--text-muted)]">
-              Jumlah mahasiswa aktif per angkatan (satuan: Mahasiswa) beserta tabel data pendamping.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {widgetErrors.stats ? (
-              <ErrorState
-                title="Data statistik angkatan gagal dimuat"
-                description="Gagal mengambil statistik angkatan dari server."
-                onRetry={loadDashboard}
-              />
-            ) : trendData.length === 0 ? (
-              <EmptyState
-                icon={BarChart3}
-                title="Belum ada data sebaran angkatan untuk dipantau"
-                description="Grafik distribusi angkatan akan tampil otomatis setelah data mahasiswa termuat."
-              />
-            ) : (
-              <>
-                <KaprodiAngkatanChart data={trendData} />
-
-                {/* DV-2: Companion Data Table for Accessibility & Colorblind Safety */}
-                <Table density="compact" data-testid="kaprodi-cohort-companion-table">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Angkatan</TableHead>
-                      <TableHead className="text-right">Jumlah Mahasiswa</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {trendData.map((row) => (
-                      <TableRow key={row.name}>
-                        <TableCell className="font-mono text-xs tabular-nums text-[var(--text-strong)]">
-                          Angkatan {row.name}
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-xs tabular-nums text-[var(--text-body)]">
-                          {row.v} mahasiswa
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card variant="muted" className="min-w-0" data-source="kaprodiAPI.getStats">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-[var(--text-strong)]">
-              <BarChart3 className="h-4 w-4 shrink-0" />
-              <span>Rekap Program Studi</span>
-            </CardTitle>
-            <CardDescription className="text-[var(--text-muted)]">
-              Ringkasan pengawasan akademik semester berjalan.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-3.5">
-              <div className="flex items-center justify-between text-sm text-[var(--text-strong)]">
-                <span className="text-[var(--text-muted)]">Tingkat kelulusan</span>
-                <span className="font-mono font-semibold tabular-nums">{kelulusan}%</span>
-              </div>
-              <Progress
-                value={kelulusan}
-                aria-label="Tingkat kelulusan program studi"
-                aria-valuenow={kelulusan}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                className="mt-2"
-              />
-            </div>
-
-            <div className="divide-y divide-[var(--line)] rounded-xl border border-[var(--line)] bg-[var(--surface-raised)]">
-              {[
-                { label: 'Mahasiswa Terdaftar', val: totalMahasiswa },
-                { label: 'Dosen Pembimbing', val: totalDosen },
-                { label: 'Koordinator Aktif', val: totalKoordinator },
-              ].map((item) => (
-                <div key={item.label} className="flex items-center justify-between gap-2 px-3.5 py-3">
-                  <span className="text-sm text-[var(--text-muted)]">{item.label}</span>
-                  <span className="text-base font-semibold text-[var(--text-strong)] font-mono tabular-nums">
-                    {item.val}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* DB-3 & DD-2: Raw-Data Degradation Widget for Risk / Pending Approvals */}
-      <Card
-        variant="muted"
-        data-testid="kaprodi-degradation-card"
-        data-source="kaprodiAPI.getMahasiswaList"
-      >
-        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <CardTitle className="flex items-center gap-2 text-[var(--text-strong)]">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-[hsl(var(--ctp-peach))]" />
-              <span>Mahasiswa Perlu Perhatian & Persetujuan Tertunda</span>
-            </CardTitle>
-            <CardDescription className="text-[var(--text-muted)]">
-              Ringkasan belum tersedia untuk metrik durasi pasif bimbingan — menampilkan data mentah mahasiswa wajib ulang, belum memiliki pembimbing, atau menunggu validasi proposal.
-            </CardDescription>
-          </div>
-          <Button asChild variant="outline" size="sm" className="shrink-0">
-            <Link href="/dashboard/kaprodi/daftar-mahasiswa">
-              <span>Buka Rekap Mahasiswa</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </Button>
+      {/* 2. Sebaran per track — satu-satunya grafik di dashboard */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base text-[var(--text-strong)]">Sebaran mahasiswa per track</CardTitle>
+          <CardDescription className="text-[var(--text-muted)]">
+            Enrollment aktif dan selesai. Track kosong tidak ditampilkan.
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          {attentionList.length === 0 ? (
-            <EmptyState
-              icon={Users}
-              title="Tidak ada mahasiswa dengan status tertunda"
-              description="Seluruh mahasiswa yang termuat sudah memiliki track, proposal tervalidasi, dan dosen pembimbing."
-            />
+          {sebaran.length === 0 ? (
+            <p className="text-sm text-[var(--text-muted)]">Belum ada mahasiswa pada track mana pun.</p>
           ) : (
-            <Table stackOnMobile density="compact">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Mahasiswa</TableHead>
-                  <TableHead className="w-[120px]">NPM</TableHead>
-                  <TableHead className="w-[140px]">Track</TableHead>
-                  <TableHead>Pembimbing</TableHead>
-                  <TableHead className="w-[160px] text-right">Kondisi</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {attentionList.slice(0, 6).map((m, i) => {
-                  const statusInfo = m.repeat_required
-                    ? { status: 'rejected', label: 'Revisi / Ulang' }
-                    : !m.track || m.status_proposal === 'pending' || !m.dosen_nama
-                      ? { status: 'pending', label: 'Menunggu' }
-                      : { status: 'approved', label: 'ACC' };
-                  return (
-                    <TableRow key={m.id || i}>
-                      <TableCell data-label="Mahasiswa" className="font-medium text-[var(--text-strong)] whitespace-normal break-words">
-                        {m.nama || '-'}
-                      </TableCell>
-                      <TableCell data-label="NPM" className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
-                        {m.npm || '-'}
-                      </TableCell>
-                      <TableCell data-label="Track" className="text-sm text-[var(--text-body)]">
-                        {m.track || 'Belum pilih'}
-                      </TableCell>
-                      <TableCell data-label="Pembimbing" className="text-sm text-[var(--text-body)] whitespace-normal break-words">
-                        {m.dosen_nama || 'Belum ditetapkan'}
-                      </TableCell>
-                      <TableCell data-label="Kondisi" className="sm:text-right">
-                        <StatusBadge status={statusInfo.status} label={statusInfo.label} />
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+            <KaprodiTrackChart data={sebaran} />
           )}
         </CardContent>
       </Card>
 
-      {/* Quick Actions */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {[
-          {
-            title: 'Kelola Koordinator',
-            desc: 'Tetapkan koordinator semester dan validasi wewenang',
-            href: '/dashboard/kaprodi/kelola-koordinator',
-            icon: Shield,
-          },
-          {
-            title: 'Rekap & Daftar Dosen',
-            desc: 'Pantau beban bimbingan dosen program studi',
-            href: '/dashboard/kaprodi/daftar-dosen',
-            icon: Users,
-          },
-          {
-            title: 'Monitoring Mahasiswa',
-            desc: 'Pantau progres tahap akademik seluruh mahasiswa',
-            href: '/dashboard/kaprodi/monitoring',
-            icon: BarChart3,
-          },
-        ].map((action) => (
-          <Link key={action.title} href={action.href} className="block min-w-0">
-            <Card variant="muted" className="h-full transition-colors hover:border-[var(--accent)]">
-              <CardContent className="flex items-center justify-between gap-3 pt-5">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-strong)]">
-                    <action.icon className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-                    <span className="truncate">{action.title}</span>
-                  </div>
-                  <p className="text-xs text-[var(--text-muted)] break-words">{action.desc}</p>
-                </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-              </CardContent>
-            </Card>
-          </Link>
-        ))}
-      </div>
+      {/* 3. Perlu perhatian */}
+      <ActionPanel
+        title="Perlu perhatian"
+        emptyText="Seluruh mahasiswa sudah pada jalur yang benar."
+        items={perhatian}
+        limit={5}
+      />
     </div>
   );
 }

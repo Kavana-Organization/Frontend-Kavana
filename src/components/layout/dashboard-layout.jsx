@@ -245,9 +245,47 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
   const [notificationError, setNotificationError] = useState('');
   const [refreshVersion, setRefreshVersion] = useState(0);
 
+  // Pemilih peran dikendalikan manual supaya menutup segera setelah item
+  // dipilih. Sebelumnya menu dibiarkan terbuka oleh preventDefault pada
+  // onSelect, sehingga dropdown tetap menempel sesudah peran berganti.
+  const [dropdownPeranOpen, setDropdownPeranOpen] = useState(false);
+
   // Quick search (Ctrl/Cmd+K) state — NAV-8
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  /**
+   * Peran utama pemilik akun. Dipakai untuk mengunci urutan sidebar: peran
+   * utama selalu di atas, peran tambahan menyusul. Nilainya TIDAK berubah saat
+   * pengguna membuka halaman peran lain, sehingga daftar menu tidak melompat.
+   */
+  const primaryRole = useMemo(() => {
+    const dariProfil = String(user?.activeRole || '').toLowerCase();
+    if (dariProfil && MENU_CONFIG[dariProfil]) return dariProfil;
+
+    const dariDaftar = Array.isArray(storeRoles) && storeRoles.length > 0
+      ? String(storeRoles[0]).toLowerCase()
+      : '';
+    if (dariDaftar && MENU_CONFIG[dariDaftar]) return dariDaftar;
+
+    const dariAktif = String(role || '').toLowerCase();
+    return MENU_CONFIG[dariAktif] ? dariAktif : null;
+  }, [user, storeRoles, role]);
+
+  // Sesi developer ditandai oleh peran 'developer' pada akun, bukan oleh
+  // halaman aktif — lihat pemakaiannya pada pemilih peran di header.
+  const punyaPeranDeveloper = useMemo(() => {
+    const sumber = [];
+    if (Array.isArray(storeRoles)) sumber.push(...storeRoles);
+    if (Array.isArray(user?.roles)) sumber.push(...user.roles);
+    if (role) sumber.push(role);
+    if (user?.activeRole) sumber.push(user.activeRole);
+
+    return sumber
+      .filter((r) => typeof r === 'string')
+      .map((r) => r.trim().toLowerCase())
+      .includes('developer');
+  }, [storeRoles, user, role]);
 
   const availableRoles = useMemo(
     () => resolveAvailableRoles(currentRole, storeRoles, user),
@@ -307,17 +345,50 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const handleRoleSwitch = (nextRole) => {
-    if (!nextRole || nextRole === currentRole) return;
-    try {
-      sessionStorage.setItem('userRole', nextRole);
-    } catch {
-      // ignore storage errors
+  /**
+   * Mengubah peran aktif tanpa berpindah halaman.
+   *
+   * Sejak pemilih peran di header dihapus, peran aktif ditentukan oleh menu
+   * yang diklik dan oleh alamat halaman yang sedang dibuka (lihat efek di
+   * bawah). Ini hanya memengaruhi tampilan serta halaman yang dibuka; hak
+   * akses API tetap mengikuti peran pada token, jadi tidak ada perubahan izin.
+   */
+  const handleRoleSwitch = (nextRole, href = null) => {
+    if (!nextRole) return;
+    if (nextRole !== currentRole) {
+      try {
+        sessionStorage.setItem('userRole', nextRole);
+      } catch {
+        // ignore storage errors
+      }
+      useAuthStore.setState({ role: nextRole });
     }
-    useAuthStore.setState({ role: nextRole });
-    const targetHref = ROLE_DASHBOARD_ROUTE[nextRole] || `/dashboard/${nextRole}`;
-    router.push(targetHref);
+    // Menu milik peran lain: peran aktif sudah diganti, jadi halaman tujuan
+    // dibuka setelah status peran tersimpan.
+    if (href) router.push(href);
   };
+
+  // Selaraskan peran aktif dengan segmen peran pada alamat halaman, supaya
+  // membuka /dashboard/dosen/... lewat tautan atau bookmark menampilkan menu
+  // peran yang benar.
+  //
+  // Efek ini sengaja hanya bergantung pada `pathname`. Bila peran ikut menjadi
+  // dependensi, mengganti peran secara manual (dropdown developer) memicu efek
+  // ini saat alamat lama masih terpasang, sehingga peran balik ke nilai semula
+  // dan navigasi dibatalkan.
+  useEffect(() => {
+    if (!pathname) return;
+    const segmen = pathname.split('/').filter(Boolean);
+    if (segmen[0] !== 'dashboard' || segmen.length < 2) return;
+    const kandidat = String(segmen[1]).toLowerCase();
+    if (!MENU_CONFIG[kandidat]) return;
+
+    const { role: peranSekarang, roles: peranDimiliki } = useAuthStore.getState();
+    const daftar = Array.isArray(peranDimiliki) ? peranDimiliki.map((r) => String(r).toLowerCase()) : [];
+    if (!daftar.includes(kandidat)) return;
+    if (kandidat === String(peranSekarang).toLowerCase()) return;
+    handleRoleSwitch(kandidat);
+  }, [pathname]);
 
   const pageTitle = useMemo(() => {
     const segments = pathname.split('/').filter(Boolean);
@@ -488,7 +559,13 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
       <TooltipProvider delayDuration={300}>
         <div className="flex min-h-screen min-h-[100dvh] bg-transparent">
           {/* Desktop Sidebar (264px expanded / 72px collapsed) */}
-          <DesktopSidebar role={currentRole} notificationStats={notificationStats} />
+          <DesktopSidebar
+            role={currentRole}
+            roles={availableRoles}
+            primaryRole={primaryRole}
+            onSwitchRole={handleRoleSwitch}
+            notificationStats={notificationStats}
+          />
 
           {/* Main Content */}
           <main className="min-w-0 flex-1 pb-10">
@@ -497,7 +574,13 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
               {/* Left: Mobile Sheet Trigger + Breadcrumb */}
               <div className="flex min-w-0 items-center gap-3">
                 <div className="lg:hidden">
-                  <MobileSidebar role={currentRole} notificationStats={notificationStats} />
+                  <MobileSidebar
+                    role={currentRole}
+                    roles={availableRoles}
+                    primaryRole={primaryRole}
+                    onSwitchRole={handleRoleSwitch}
+                    notificationStats={notificationStats}
+                  />
                 </div>
                 <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
                   <span className="truncate text-[var(--text-muted)]">{ROLE_LABEL[currentRole] || 'Dashboard'}</span>
@@ -533,9 +616,15 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
                   </kbd>
                 </Button>
 
-                {/* Multi-Role Switcher — NAV-7 */}
-                {availableRoles.length > 1 && (
-                  <DropdownMenu>
+                {/* Pemilih peran aktif — hanya untuk sesi developer.
+                    Penentunya SIAPA YANG LOGIN (punya peran developer), bukan
+                    halaman yang sedang dibuka. Dengan begitu developer tetap
+                    bisa berpindah peran saat sedang berada di ruang kerja admin,
+                    kaprodi, dosen, dan seterusnya, tanpa harus kembali ke
+                    dashboard developer lebih dulu. Pengguna biasa tidak pernah
+                    melihat kontrol ini. */}
+                {punyaPeranDeveloper && availableRoles.length > 1 && (
+                  <DropdownMenu open={dropdownPeranOpen} onOpenChange={setDropdownPeranOpen}>
                     <DropdownMenuTrigger asChild>
                       <Button
                         type="button"
@@ -561,7 +650,12 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
                         <DropdownMenuItem
                           key={r}
                           data-testid={`role-switch-item-${r}`}
-                          onClick={() => handleRoleSwitch(r)}
+                          onSelect={() => {
+                            // Tutup dropdown lebih dulu agar tidak menempel di
+                            // layar sesudah peran berganti, lalu pindah peran.
+                            setDropdownPeranOpen(false);
+                            handleRoleSwitch(r, ROLE_DASHBOARD_ROUTE[r] || `/dashboard/${r}`);
+                          }}
                           className="cursor-pointer justify-between rounded-lg px-3 py-2 text-sm text-[var(--text-strong)]"
                         >
                           <span>{ROLE_LABEL[r] || r}</span>

@@ -29,6 +29,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { LoadingState } from '@/components/shared/loading-state';
 import { EmptyState, ErrorState } from '@/components/shared/empty-state';
+import { ScopeBadge, pesanKosongLingkup, useLingkup } from '@/components/shared/scope-badge';
 import { DashboardDialog } from '@/components/shared/dashboard-dialog';
 import { useAuthStore } from '@/store/auth-store';
 import { koordinatorAPI } from '@/lib/api';
@@ -121,6 +122,7 @@ export default function JadwalSidangPage() {
   const router = useRouter();
   const pathname = usePathname();
   const { role } = useAuthStore();
+  const { lingkup } = useLingkup();
   const [loading, setLoading] = useState(true);
   const [jadwal, setJadwal] = useState([]);
   const [showModal, setShowModal] = useState(false);
@@ -499,6 +501,7 @@ export default function JadwalSidangPage() {
           <Plus className="h-4 w-4" />
           <span>Jadwalkan</span>
         </Button>
+        <ScopeBadge />
       </PageHeader>
 
       {/* PG-4 & DIM-1: Responsive Calendar Strip (zero horizontal scroll at 390x844) */}
@@ -584,7 +587,10 @@ export default function JadwalSidangPage() {
             <EmptyState
               icon={CalendarClock}
               title="Belum ada jadwal sidang"
-              description="Gunakan tombol Jadwalkan untuk menentukan tanggal, ruang, dan penguji mahasiswa yang layak sidang."
+              description={pesanKosongLingkup(
+                lingkup,
+                'Gunakan tombol Jadwalkan untuk menentukan tanggal, ruang, dan penguji mahasiswa yang layak sidang.'
+              )}
             />
           ) : (
             <div className="space-y-3">

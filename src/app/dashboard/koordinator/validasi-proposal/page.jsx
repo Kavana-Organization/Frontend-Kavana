@@ -21,6 +21,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { LoadingState } from '@/components/shared/loading-state';
 import { EmptyState } from '@/components/shared/empty-state';
+import { ScopeBadge, pesanKosongLingkup, useLingkup } from '@/components/shared/scope-badge';
 import { DashboardDialog } from '@/components/shared/dashboard-dialog';
 import { useAuthStore } from '@/store/auth-store';
 import { koordinatorAPI } from '@/lib/api';
@@ -47,6 +48,7 @@ export default function ValidasiProposalPage() {
   const router = useRouter();
   const pathname = usePathname();
   const { role } = useAuthStore();
+  const { lingkup } = useLingkup();
   const [loading, setLoading] = useState(true);
   const [list, setList] = useState([]);
   const [filter, setFilter] = useState('all');
@@ -116,7 +118,9 @@ export default function ValidasiProposalPage() {
       <PageHeader
         title={pageTitle}
         subtitle="Periksa kelayakan judul, dokumen proposal, dan jalur pengambilan mahasiswa sebelum penugasan pembimbing."
-      />
+      >
+        <ScopeBadge />
+      </PageHeader>
 
       {/* Metric Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-px bg-[var(--line)] border border-[var(--line)] rounded-xl overflow-hidden">
@@ -166,7 +170,10 @@ export default function ValidasiProposalPage() {
             <EmptyState
               icon={ClipboardCheck}
               title="Tidak ada proposal"
-              description="Belum ada proposal mahasiswa yang sesuai dengan filter status saat ini."
+              description={pesanKosongLingkup(
+                lingkup,
+                'Belum ada proposal mahasiswa yang sesuai dengan filter status saat ini.'
+              )}
             />
           ) : (
             <Table stackOnMobile>

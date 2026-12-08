@@ -17,6 +17,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { LoadingState } from '@/components/shared/loading-state';
 import { EmptyState } from '@/components/shared/empty-state';
+import { ScopeBadge, pesanKosongLingkup, useLingkup } from '@/components/shared/scope-badge';
 import { useAuthStore } from '@/store/auth-store';
 import { koordinatorAPI } from '@/lib/api';
 import { TITLE_MAP } from '@/lib/constants';
@@ -47,6 +48,7 @@ export default function MonitoringRevisiPage() {
   const router = useRouter();
   const pathname = usePathname();
   const { role } = useAuthStore();
+  const { lingkup } = useLingkup();
   const [loading, setLoading] = useState(true);
   const [list, setList] = useState([]);
   const [tab, setTab] = useState('all');
@@ -100,7 +102,9 @@ export default function MonitoringRevisiPage() {
       <PageHeader
         title={pageTitle}
         subtitle="Pantau progres revisi pascasidang mahasiswa atau kelompok yang lulus dengan revisi."
-      />
+      >
+        <ScopeBadge />
+      </PageHeader>
 
       <Card variant="muted">
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -138,7 +142,10 @@ export default function MonitoringRevisiPage() {
             <EmptyState
               icon={BarChart3}
               title="Tidak ada data pada filter ini"
-              description="Belum ada pengajuan revisi sidang dengan status yang dipilih."
+              description={pesanKosongLingkup(
+                lingkup,
+                'Belum ada pengajuan revisi sidang dengan status yang dipilih.'
+              )}
             />
           ) : (
             <Table stackOnMobile>
