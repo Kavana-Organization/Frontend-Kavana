@@ -16,6 +16,7 @@ import {
 import { PageHeader } from '@/components/layout/page-header';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { LoadingState } from '@/components/shared/loading-state';
+import { BulkReviewControls, useBulkReview } from '@/components/shared/bulk-review';
 import { EmptyState } from '@/components/shared/empty-state';
 import { apiRequest } from '@/lib/api';
 import { TITLE_MAP } from '@/lib/constants';
@@ -34,6 +35,13 @@ const LABEL_JENIS = {
   teks: 'Teks',
   konfirmasi: 'Konfirmasi',
 };
+
+function reviewLuaran(id, status, note) {
+  return apiRequest(`/api/dosen/luaran/submission/${id}/review`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status, review_note: note || null }),
+  });
+}
 
 function formatWaktu(value) {
   if (!value) return '-';
@@ -73,10 +81,7 @@ export default function LuaranDosenPage() {
 
   const putuskan = async (item, status) => {
     setMemproses(item.id);
-    const res = await apiRequest(`/api/dosen/luaran/submission/${item.id}/review`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status, review_note: (catatan[item.id] || '').trim() || null }),
-    });
+    const res = await reviewLuaran(item.id, status, (catatan[item.id] || '').trim());
     setMemproses(null);
 
     if (!res.ok) {
@@ -92,6 +97,10 @@ export default function LuaranDosenPage() {
     () => (saring === 'semua' ? daftar : daftar.filter((item) => item.status === saring)),
     [daftar, saring]
   );
+
+  const reviewable = tersaring.filter((item) => item.status === 'submitted')
+    .map(({ id }) => ({ key: id, target: id }));
+  const bulk = useBulkReview(reviewable, reviewLuaran, muat);
 
   return (
     <div className="space-y-6">
@@ -121,7 +130,12 @@ export default function LuaranDosenPage() {
               type="button"
               size="sm"
               variant={saring === opsi.id ? 'default' : 'outline'}
-              onClick={() => setSaring(opsi.id)}
+              disabled={bulk.busy || memproses !== null}
+              aria-pressed={saring === opsi.id}
+              onClick={() => {
+                if (saring !== opsi.id) bulk.clear();
+                setSaring(opsi.id);
+              }}
             >
               {opsi.label}
             </Button>
@@ -137,6 +151,11 @@ export default function LuaranDosenPage() {
           </CardTitle>
         </CardHeader>
         <CardContent>
+          {!memuat && (
+            <BulkReviewControls bulk={bulk} total={reviewable.length} label="pengumpulan luaran"
+              disabled={memproses !== null}
+              emptyMessage="Aksi massal tersedia pada pengumpulan luaran yang menunggu review." />
+          )}
           {memuat ? (
             <LoadingState />
           ) : tersaring.length === 0 ? (
@@ -150,6 +169,7 @@ export default function LuaranDosenPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    {reviewable.length > 0 && <TableHead className="w-12">Pilih</TableHead>}
                     <TableHead>Mahasiswa</TableHead>
                     <TableHead>Luaran</TableHead>
                     <TableHead>Isi</TableHead>
@@ -162,6 +182,15 @@ export default function LuaranDosenPage() {
                     const status = LABEL_STATUS[item.status] || { status: 'neutral', label: item.status };
                     return (
                       <TableRow key={item.id}>
+                        {reviewable.length > 0 && (
+                          <TableCell>
+                            {item.status === 'submitted' && (
+                              <input type="checkbox" className="size-4" {...bulk.checkbox(item.id)}
+                                disabled={bulk.busy || memproses !== null}
+                                aria-label={`Pilih luaran ${item.luaran_nama} dari ${item.mahasiswa_nama}`} />
+                            )}
+                          </TableCell>
+                        )}
                         <TableCell className="min-w-0">
                           <p className="text-sm font-medium text-[var(--text-strong)]">{item.mahasiswa_nama}</p>
                           <p className="text-xs text-[var(--text-muted)] font-mono">{item.npm}</p>
@@ -217,7 +246,7 @@ export default function LuaranDosenPage() {
                               <Button
                                 type="button"
                                 size="sm"
-                                disabled={memproses === item.id || item.status === 'approved'}
+                                disabled={bulk.busy || memproses !== null || item.status === 'approved'}
                                 onClick={() => putuskan(item, 'approved')}
                               >
                                 <CheckCircle2 className="h-4 w-4" />
@@ -227,7 +256,7 @@ export default function LuaranDosenPage() {
                                 type="button"
                                 size="sm"
                                 variant="outline"
-                                disabled={memproses === item.id || item.status === 'rejected'}
+                                disabled={bulk.busy || memproses !== null || item.status === 'rejected'}
                                 onClick={() => putuskan(item, 'rejected')}
                               >
                                 <XCircle className="h-4 w-4" />

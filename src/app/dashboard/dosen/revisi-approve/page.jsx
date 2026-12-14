@@ -31,6 +31,7 @@ import { formatAcademicDate } from '@/lib/status-tone';
 import { useAuthStore } from '@/store/auth-store';
 import { dosenAPI } from '@/lib/api';
 import { TITLE_MAP } from '@/lib/constants';
+import { BulkReviewControls, useBulkReview } from '@/components/shared/bulk-review';
 import { DashboardDialog } from '@/components/shared/dashboard-dialog';
 
 const STATUS_LABEL = {
@@ -71,7 +72,6 @@ export default function DosenRevisiApprovePage() {
   }, [role, router]);
 
   const loadData = async () => {
-    setLoading(true);
     setLoadError(null);
     try {
       const res = await dosenAPI.getRevisiList();
@@ -116,6 +116,11 @@ export default function DosenRevisiApprovePage() {
     }
   };
 
+  const reviewable = list.filter((item) => item.status === 'pending')
+    .map(({ id }) => ({ key: id, target: id }));
+  const bulk = useBulkReview(reviewable, (id, status, note) =>
+    dosenAPI.reviewRevisi(id, { status, catatan_dosen: note || undefined }), loadData);
+
   if (loading) {
     return <LoadingState variant="table" label="Memuat daftar revisi sidang" />;
   }
@@ -146,6 +151,9 @@ export default function DosenRevisiApprovePage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          <BulkReviewControls bulk={bulk} total={reviewable.length} label="revisi sidang"
+            allowSelectAll={false} allowReject={false} disabled={submitting}
+            emptyMessage="Persetujuan massal tersedia pada revisi sidang yang menunggu review." />
           {list.length === 0 ? (
             <EmptyState
               icon={ClipboardCheck}
@@ -156,6 +164,7 @@ export default function DosenRevisiApprovePage() {
             <Table stackOnMobile>
               <TableHeader>
                 <TableRow>
+                  {reviewable.length > 0 && <TableHead className="w-12">Pilih</TableHead>}
                   <TableHead>Mahasiswa / Kelompok</TableHead>
                   <TableHead className="w-[140px]">Ronde & Waktu</TableHead>
                   <TableHead>Catatan & Berkas</TableHead>
@@ -173,6 +182,14 @@ export default function DosenRevisiApprovePage() {
 
                   return (
                     <TableRow key={item.id}>
+                      {reviewable.length > 0 && (
+                        <TableCell data-label="Pilih">
+                          {item.status === 'pending' && (
+                            <input type="checkbox" className="size-4" {...bulk.checkbox(item.id)} disabled={bulk.busy || submitting}
+                              aria-label={`Pilih revisi sidang ${displayName}, ronde ${item.revision_round}`} />
+                          )}
+                        </TableCell>
+                      )}
                       <TableCell data-label="Mahasiswa" className="whitespace-normal break-words">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-sm font-semibold text-[var(--text-strong)] break-words">
@@ -221,7 +238,7 @@ export default function DosenRevisiApprovePage() {
                         <StatusBadge status={st.statusKey} label={st.label} />
                       </TableCell>
                       <TableCell data-label="Aksi" className="sm:text-right">
-                        <Button type="button" size="sm" variant="outline" onClick={() => openReview(item)}>
+                        <Button type="button" size="sm" variant="outline" disabled={bulk.busy || submitting} onClick={() => openReview(item)}>
                           Review
                         </Button>
                       </TableCell>

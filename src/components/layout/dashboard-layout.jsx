@@ -459,7 +459,7 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
         invalidateApiCache(prefixes, { broadcast: false });
       }
       // Review pages reload in place so realtime updates preserve the active batch.
-      if (/\/(validasi-proposal|bimbingan-approve)\/?$/.test(window.location.pathname)) {
+      if (/\/(validasi-proposal|bimbingan-approve|luaran-approve|laporan-approve|revisi-approve)\/?$/.test(window.location.pathname)) {
         window.dispatchEvent(new Event(REVIEW_QUEUE_REFRESH_EVENT));
       } else {
         setRefreshVersion((prev) => prev + 1);

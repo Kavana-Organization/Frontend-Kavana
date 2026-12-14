@@ -37,6 +37,7 @@ import { formatAcademicDate } from '@/lib/status-tone';
 import { useAuthStore } from '@/store/auth-store';
 import { dosenAPI } from '@/lib/api';
 import { TITLE_MAP } from '@/lib/constants';
+import { BulkReviewControls, useBulkReview } from '@/components/shared/bulk-review';
 import { DashboardDialog } from '@/components/shared/dashboard-dialog';
 
 const STATUS_LABEL = {
@@ -115,6 +116,7 @@ export default function LaporanApprovePage() {
   const [detailRow, setDetailRow] = useState(null);
   const [actionModal, setActionModal] = useState(null);
   const [catatan, setCatatan] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const pageTitle = useMemo(() => {
     const segments = String(pathname || '').split('/').filter(Boolean);
@@ -148,6 +150,8 @@ export default function LaporanApprovePage() {
   };
 
   const handleAction = async (laporanId, status) => {
+    if (submitting || bulk.busy) return;
+    setSubmitting(true);
     try {
       const res = await dosenAPI.approveLaporan(laporanId, status, catatan);
       if (res.ok) {
@@ -155,12 +159,14 @@ export default function LaporanApprovePage() {
         setActionModal(null);
         setDetailRow(null);
         setCatatan('');
-        loadData();
+        await loadData();
       } else {
         toast.error(res.error || 'Gagal');
       }
     } catch {
       toast.error('Kesalahan jaringan');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -170,6 +176,10 @@ export default function LaporanApprovePage() {
     if (filter === 'submitted') return isReviewableStatus(status);
     return status === filter;
   });
+
+  const reviewable = filtered.filter((item) => item.id && isReviewableStatus(item.status))
+    .map(({ id }) => ({ key: id, target: id }));
+  const bulk = useBulkReview(reviewable, dosenAPI.approveLaporan, loadData);
 
   const waitingCount = list.filter((l) => isReviewableStatus(l.status)).length;
   const approvedCount = list.filter((l) => normalizeStatus(l.status) === 'approved').length;
@@ -229,7 +239,11 @@ export default function LaporanApprovePage() {
                 size="sm"
                 variant={filter === f ? 'default' : 'outline'}
                 aria-pressed={filter === f}
-                onClick={() => setFilter(f)}
+                disabled={bulk.busy || submitting}
+                onClick={() => {
+                  if (filter !== f) bulk.clear();
+                  setFilter(f);
+                }}
               >
                 {FILTER_LABEL[f] || f}
               </Button>
@@ -237,6 +251,8 @@ export default function LaporanApprovePage() {
           </div>
         </CardHeader>
         <CardContent>
+          <BulkReviewControls bulk={bulk} total={reviewable.length} label="laporan sidang" allowSelectAll={false} disabled={submitting}
+            emptyMessage="Aksi massal tersedia pada laporan sidang yang menunggu persetujuan." />
           {filtered.length === 0 ? (
             <EmptyState
               icon={FileText}
@@ -247,6 +263,7 @@ export default function LaporanApprovePage() {
             <Table stackOnMobile>
               <TableHeader>
                 <TableRow>
+                  {reviewable.length > 0 && <TableHead className="w-12">Pilih</TableHead>}
                   <TableHead>Mahasiswa / Kelompok</TableHead>
                   <TableHead>Judul</TableHead>
                   <TableHead>Berkas</TableHead>
@@ -263,6 +280,14 @@ export default function LaporanApprovePage() {
                   const display = getLaporanDisplay(l);
                   return (
                     <TableRow key={l.id || l.mahasiswa_id}>
+                      {reviewable.length > 0 && (
+                        <TableCell data-label="Pilih">
+                          {l.id && isReviewableStatus(status) && (
+                            <input type="checkbox" className="size-4" {...bulk.checkbox(l.id)} disabled={bulk.busy || submitting}
+                              aria-label={`Pilih laporan sidang ${l.judul_proyek || l.mahasiswa_nama || l.id}`} />
+                          )}
+                        </TableCell>
+                      )}
                       <TableCell data-label="Mahasiswa" className="whitespace-normal break-words">
                         <button
                           type="button"
@@ -343,6 +368,7 @@ export default function LaporanApprovePage() {
                                     size="icon-sm"
                                     variant="outline"
                                     aria-label={`Setujui laporan ${display.title}`}
+                                    disabled={bulk.busy || submitting}
                                     onClick={() => handleAction(l.id, 'approved')}
                                     className="border-[hsl(var(--ctp-green)/0.4)] bg-[hsl(var(--ctp-green)/0.12)] text-[hsl(var(--ctp-green))] hover:bg-[hsl(var(--ctp-green)/0.20)]"
                                   >
@@ -359,6 +385,7 @@ export default function LaporanApprovePage() {
                                     size="icon-sm"
                                     variant="outline"
                                     aria-label={`Minta revisi laporan ${display.title}`}
+                                    disabled={bulk.busy || submitting}
                                     onClick={() => {
                                       setActionModal(l.id);
                                       setCatatan('');
@@ -456,6 +483,7 @@ export default function LaporanApprovePage() {
                     <Button
                       type="button"
                       variant="outline"
+                      disabled={bulk.busy || submitting}
                       onClick={() => {
                         setActionModal(detailRow.id);
                         setCatatan('');
@@ -467,6 +495,7 @@ export default function LaporanApprovePage() {
                     </Button>
                     <Button
                       type="button"
+                      disabled={bulk.busy || submitting}
                       onClick={() => handleAction(detailRow.id, 'approved')}
                     >
                       <CheckCircle2 className="h-4 w-4" />
@@ -512,6 +541,7 @@ export default function LaporanApprovePage() {
           <Button
             type="button"
             variant="destructive"
+            disabled={bulk.busy || submitting}
             onClick={() => handleAction(actionModal, 'rejected')}
           >
             Revisi

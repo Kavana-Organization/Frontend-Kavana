@@ -467,6 +467,84 @@ test.describe('Task 13 — Dosen & Penguji Pages Redesign', () => {
     await expect(qrDialog).toContainText('3273********0001');
   });
 
+  for (const scenario of [
+    {
+      page: 'luaran-approve',
+      label: 'pengumpulan luaran',
+      endpoint: /\/api\/dosen\/luaran\/submission\/\d+\/review$/,
+      expected: [
+        ['501', { status: 'approved', review_note: null }],
+        ['502', { status: 'approved', review_note: null }],
+      ],
+      allowSelectAll: true,
+      allowReject: true,
+    },
+    {
+      page: 'laporan-approve',
+      label: 'laporan sidang',
+      endpoint: /\/api\/dosen\/laporan\/\d+\/status$/,
+      expected: [['301', { status: 'rejected', note: 'Perbarui tautan laporan' }]],
+      allowSelectAll: false,
+      allowReject: true,
+    },
+    {
+      page: 'revisi-approve',
+      label: 'revisi sidang',
+      endpoint: /\/api\/dosen\/revisi-sidang\/\d+\/status$/,
+      expected: [['401', { status: 'approved' }]],
+      allowSelectAll: false,
+      allowReject: false,
+    },
+  ]) {
+    test(`bulk review: ${scenario.page}`, async ({ page }) => {
+      await setupMockRole(page);
+      await page.route(/\/api\/dosen\/luaran$/, (route) => route.fulfill({
+        json: {
+          daftar: [
+            { id: 501, status: 'submitted', luaran_nama: 'Poster', mahasiswa_nama: 'Aulia' },
+            { id: 502, status: 'submitted', luaran_nama: 'Video', mahasiswa_nama: 'Bagas' },
+            { id: 503, status: 'approved', luaran_nama: 'Artikel', mahasiswa_nama: 'Nadi' },
+          ],
+          ringkasan: { total: 3, menunggu: 2 },
+        },
+      }));
+
+      const requests = [];
+      await page.route(scenario.endpoint, async (route) => {
+        const id = new URL(route.request().url()).pathname.split('/').at(-2);
+        requests.push([id, route.request().postDataJSON()]);
+        await route.fulfill({ json: { message: 'ok' } });
+      });
+
+      await page.goto(`/dashboard/dosen/${scenario.page}`);
+      const checkboxes = page.getByRole('checkbox', { name: /^Pilih/ });
+      await expect(checkboxes).toHaveCount(scenario.expected.length);
+      const selectAll = page.getByRole('button', { name: /Pilih semua hasil filter/ });
+      if (scenario.allowSelectAll) {
+        await selectAll.click();
+      } else {
+        await expect(selectAll).toHaveCount(0);
+        await checkboxes.check();
+      }
+
+      const reject = page.getByRole('button', { name: 'Tolak terpilih' });
+      if (!scenario.allowReject) await expect(reject).toHaveCount(0);
+
+      const rejecting = scenario.page === 'laporan-approve';
+      const action = rejecting ? 'Tolak' : 'Setujui';
+      await page.getByRole('button', { name: `${action} terpilih`, exact: true }).click();
+      const dialog = page.getByRole('dialog', { name: `${action} ${scenario.expected.length} ${scenario.label}?` });
+      const confirm = dialog.getByRole('button', { name: action, exact: true });
+      if (rejecting) {
+        await expect(confirm).toBeDisabled();
+        await dialog.getByRole('textbox', { name: 'Alasan penolakan' }).fill('Perbarui tautan laporan');
+      }
+      await confirm.click();
+      await expect(dialog).toBeHidden();
+      expect(requests).toEqual(scenario.expected);
+    });
+  }
+
   test('laporan-approve: dense Table stackOnMobile, Sheet drawer, aria-label icon buttons, and Field rejection', async ({ page }) => {
     await setupMockRole(page, 'dosen');
     await page.goto('/dashboard/dosen/laporan-approve');

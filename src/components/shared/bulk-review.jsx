@@ -96,27 +96,34 @@ export function useBulkReview(items, review, reload) {
   };
 }
 
-export function BulkReviewControls({ bulk, total, label, emptyMessage }) {
+export function BulkReviewControls({
+  bulk, total, label, emptyMessage, allowSelectAll = true, allowReject = true, disabled = false,
+}) {
   if (!total && !bulk.decision) {
     return <p className="mb-4 text-sm text-[var(--text-muted)]">{emptyMessage}</p>;
   }
   const rejecting = bulk.decision?.status === 'rejected';
   const action = rejecting ? 'Tolak' : 'Setujui';
   const title = `${action} ${bulk.decision?.keys.length ?? 0} ${label}?`;
+  const blocked = disabled || bulk.busy;
 
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2">
-      <Button type="button" variant="outline" size="sm" disabled={bulk.busy}
-        onClick={bulk.allSelected ? bulk.clear : bulk.selectAll}>
-        {bulk.allSelected ? 'Hapus pilihan' : `Pilih semua hasil filter (${total})`}
-      </Button>
+      {(allowSelectAll || bulk.count > 0) && (
+        <Button type="button" variant="outline" size="sm" disabled={blocked}
+          onClick={!allowSelectAll || bulk.allSelected ? bulk.clear : bulk.selectAll}>
+          {!allowSelectAll || bulk.allSelected ? 'Hapus pilihan' : `Pilih semua hasil filter (${total})`}
+        </Button>
+      )}
       <span role="status" className="text-sm text-[var(--text-muted)]">{bulk.count} dipilih</span>
-      <Button type="button" size="sm" disabled={bulk.busy || !bulk.count} onClick={() => bulk.open('approved')}>
+      <Button type="button" size="sm" disabled={blocked || !bulk.count} onClick={() => bulk.open('approved')}>
         Setujui terpilih
       </Button>
-      <Button type="button" variant="outline" size="sm" disabled={bulk.busy || !bulk.count} onClick={() => bulk.open('rejected')}>
-        Tolak terpilih
-      </Button>
+      {allowReject && (
+        <Button type="button" variant="outline" size="sm" disabled={blocked || !bulk.count} onClick={() => bulk.open('rejected')}>
+          Tolak terpilih
+        </Button>
+      )}
       <DashboardDialog open={!!bulk.decision} onOpenChange={(open) => { if (!open) bulk.close(); }} title={title}>
         <h3 className="text-lg font-semibold">{title}</h3>
         <Field label={rejecting ? 'Alasan penolakan' : 'Catatan (opsional)'}>
@@ -129,7 +136,7 @@ export function BulkReviewControls({ bulk, total, label, emptyMessage }) {
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" disabled={bulk.busy} onClick={bulk.close}>Batal</Button>
           <Button type="button" variant={rejecting ? 'destructive' : 'default'}
-            disabled={bulk.busy || (rejecting && !bulk.note.trim())} onClick={bulk.submit}>
+            disabled={blocked || (rejecting && !bulk.note.trim())} onClick={bulk.submit}>
             {bulk.busy ? 'Memproses…' : action}
           </Button>
         </div>
