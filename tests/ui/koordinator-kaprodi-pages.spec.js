@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const XLSX = require('xlsx');
 
 const LONG_PROPOSAL_TITLE =
   'Pengembangan Sistem Informasi Manajemen Akademik dan Bimbingan Proyek Berbasis Cloud Native Terintegrasi Lintas Peran';
@@ -61,7 +62,14 @@ const mockProposals = [
     kelompok_nama: 'Kelompok Proyek Cloud Native ULBI',
     judul_proyek: LONG_PROPOSAL_TITLE,
     track: 'proyek-2',
-    anggota: [{ id: 101, nama: LONG_STUDENT_NAME }],
+    kelompok_id: 'KLP101',
+    ketua_mahasiswa_id: 101,
+    periode_nama: 'Periode Ganjil',
+    pembimbing_1_nama: ACADEMIC_DOSEN_NAME,
+    anggota: [
+      { id: 101, nama: LONG_STUDENT_NAME, npm: '001214088', email: 'mhs1@std.ulbi.ac.id' },
+      { id: 103, nama: 'Anggota Proyek', npm: '001214089' },
+    ],
     status_proposal: 'pending',
     enrollment_type: 'regular',
     jalur_pengambilan: 'regular',
@@ -372,6 +380,35 @@ async function checkNoHorizontalOverflow(page) {
 test.describe('Task 14 — Koordinator & Kaprodi Pages Redesign', () => {
   test.setTimeout(60000);
   test.use({ navigationTimeout: 60000 });
+
+  test('proposal: exports filtered Excel with complete proposal and member records', async ({ page }) => {
+    await setupMockRole(page, 'koordinator');
+    await page.goto('/dashboard/koordinator/validasi-proposal');
+    await page.getByRole('button', { name: 'Pending', exact: true }).click();
+
+    const downloaded = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export Excel' }).click();
+    const download = await downloaded;
+    expect(download.suggestedFilename()).toMatch(/^validasi-proposal-\d{4}-\d{2}-\d{2}\.xlsx$/);
+
+    const book = XLSX.readFile(await download.path());
+    expect(book.SheetNames).toEqual(['Ringkasan', 'Proposal', 'Anggota']);
+    const sheet = book.Sheets.Proposal;
+    const proposals = XLSX.utils.sheet_to_json(sheet);
+    expect(proposals).toHaveLength(1);
+    expect(proposals[0]).toMatchObject({
+      'Judul proposal': LONG_PROPOSAL_TITLE,
+      'Jumlah anggota': 2,
+      Periode: 'Periode Ganjil',
+      'Pembimbing 1': ACADEMIC_DOSEN_NAME,
+    });
+    expect(sheet['!autofilter'].ref).toBe('A1:Z2');
+    expect(sheet.O2.l.Target).toBe(mockProposals[0].file_proposal);
+    expect(XLSX.utils.sheet_to_json(book.Sheets.Anggota)).toMatchObject([
+      { 'No. proposal': 1, NPM: '001214088', Email: 'mhs1@std.ulbi.ac.id', Peran: 'Ketua' },
+      { 'No. proposal': 1, NPM: '001214089', Peran: 'Anggota' },
+    ]);
+  });
 
   test('proposal: approve only the selected pending proposal', async ({ page }) => {
     await setupMockRole(page, 'koordinator');

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { CheckCircle2, ClipboardCheck, ExternalLink, XCircle } from 'lucide-react';
+import { CheckCircle2, ClipboardCheck, ExternalLink, FileSpreadsheet, XCircle } from 'lucide-react';
 import { toast } from '@/lib/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -26,6 +26,7 @@ import { DashboardDialog } from '@/components/shared/dashboard-dialog';
 import { BulkReviewControls, useBulkReview } from '@/components/shared/bulk-review';
 import { useAuthStore } from '@/store/auth-store';
 import { koordinatorAPI } from '@/lib/api';
+import { downloadProposalXlsx } from '@/lib/spreadsheet';
 import { TITLE_MAP } from '@/lib/constants';
 
 const ENROLLMENT_TYPE_MAP = {
@@ -53,6 +54,7 @@ export default function ValidasiProposalPage() {
   const [loading, setLoading] = useState(true);
   const [list, setList] = useState([]);
   const [filter, setFilter] = useState('all');
+  const [exporting, setExporting] = useState(false);
   const [actionModal, setActionModal] = useState(null);
   const [actionType, setActionType] = useState('');
   const [actionEnrollmentId, setActionEnrollmentId] = useState(null);
@@ -115,6 +117,18 @@ export default function ValidasiProposalPage() {
   const pendingCount = list.filter((p) => getProposalStatus(p) === 'pending').length;
   const approvedCount = list.filter((p) => getProposalStatus(p) === 'approved').length;
 
+  const handleExport = async () => {
+    if (exporting || !filtered.length) return;
+    setExporting(true);
+    try {
+      await downloadProposalXlsx(filtered, filter);
+    } catch {
+      toast.error('Gagal membuat file Excel.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   if (loading) {
     return <LoadingState variant="table" label="Memuat daftar proposal" />;
   }
@@ -126,6 +140,11 @@ export default function ValidasiProposalPage() {
         subtitle="Periksa kelayakan judul, dokumen proposal, dan jalur pengambilan mahasiswa sebelum penugasan pembimbing."
       >
         <ScopeBadge />
+        <Button type="button" variant="outline" disabled={exporting || bulk.busy || !filtered.length}
+          onClick={handleExport}>
+          <FileSpreadsheet className="h-4 w-4" />
+          {exporting ? 'Membuat Excel…' : 'Export Excel'}
+        </Button>
       </PageHeader>
 
       {/* Metric Strip */}
