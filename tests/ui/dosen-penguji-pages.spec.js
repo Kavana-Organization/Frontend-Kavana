@@ -39,7 +39,9 @@ const mockBimbingan = [
     mahasiswa_nama: LONG_STUDENT_NAME,
     npm: '1214088',
     track: 'proyek-2',
-    kelompok_id: null,
+    kelompok_id: 'KLP201',
+    kelompok_nama: 'Kelompok Bimbingan',
+    jadwal_id: 'JDW201',
     minggu_ke: 5,
     tanggal: '2026-03-10',
     created_at: '2026-03-10T09:00:00.000Z',
@@ -74,6 +76,9 @@ const mockBimbingan = [
     status: 'approved',
   },
 ];
+
+// API menyimpan salinan sesi untuk tiap anggota, tetapi UI mereview satu kelompok.
+mockBimbingan.push({ ...mockBimbingan[0], id: 204, mahasiswa_nama: 'Anggota Kedua', npm: '1214091' });
 
 const mockLaporan = [
   {
@@ -406,7 +411,7 @@ test.describe('Task 13 — Dosen & Penguji Pages Redesign', () => {
       ['201', { status: 'rejected', catatan: 'Lengkapi catatan sesi' }],
       ['202', { status: 'rejected', catatan: 'Lengkapi catatan sesi' }],
     ]);
-    await expect(page.getByRole('checkbox', { name: /Pilih bimbingan Muhammad/ })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: /Pilih bimbingan Kelompok Bimbingan/ })).toBeChecked();
     await expect(page.getByRole('checkbox', { name: /Pilih bimbingan Aulia/ })).not.toBeChecked();
   });
 
@@ -444,9 +449,9 @@ test.describe('Task 13 — Dosen & Penguji Pages Redesign', () => {
     await expect(table.locator('[data-slot="status-badge"]').first()).toBeVisible();
 
     // Icon-only controls have aria-label
-    const detailBtn = page.getByRole('button', { name: /Lihat detail bimbingan Muhammad Fathurrahman/i });
-    const approveBtn = page.getByRole('button', { name: /Setujui bimbingan Muhammad Fathurrahman/i });
-    const rejectBtn = page.getByRole('button', { name: /Tolak bimbingan Muhammad Fathurrahman/i });
+    const detailBtn = page.getByRole('button', { name: /Lihat detail bimbingan Kelompok Bimbingan/i });
+    const approveBtn = page.getByRole('button', { name: /Setujui bimbingan Kelompok Bimbingan/i });
+    const rejectBtn = page.getByRole('button', { name: /Tolak bimbingan Kelompok Bimbingan/i });
     await expect(detailBtn).toBeVisible();
     await expect(approveBtn).toBeVisible();
     await expect(rejectBtn).toBeVisible();
@@ -464,6 +469,7 @@ test.describe('Task 13 — Dosen & Penguji Pages Redesign', () => {
     const sheet = page.locator('[data-slot="sheet-content"]');
     await expect(sheet).toBeVisible();
     await expect(sheet).toContainText(LONG_STUDENT_NAME);
+    await expect(sheet).toContainText('Anggota Kedua');
     await expect(sheet).toContainText(/Sudah menyelesaikan perancangan tabel/i);
 
     // Open rejection dialog and verify Field label->textarea association

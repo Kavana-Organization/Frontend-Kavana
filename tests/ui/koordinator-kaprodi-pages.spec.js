@@ -287,6 +287,17 @@ async function setupMockRole(page, role = 'koordinator', { emptyMode = false } =
       });
     }
 
+    if (url.includes('/koordinator/sidang/kandidat')) {
+      return route.fulfill({ json: emptyMode ? [] : [{
+        kelompok_id: 'KLP001',
+        kelompok_nama: 'Kelompok Proyek Cloud Native',
+        jadwal_id: 'JDW001',
+        dosen_id: 10,
+        anggota: [{ id: 'MHS1', nama: 'Anggota Pertama' }, { id: 'MHS2', nama: 'Anggota Kedua' }],
+        sidang_eligible: true,
+      }] });
+    }
+
     if (url.includes('/koordinator/sidang')) {
       return route.fulfill({
         status: 200,
@@ -515,6 +526,47 @@ test.describe('Task 14 — Koordinator & Kaprodi Pages Redesign', () => {
     await expect(helperText).toContainText(/bimbingan minimal 8 sesi/i);
     const fontSize = await helperText.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(fontSize).toBeGreaterThanOrEqual(12);
+  });
+
+  test('Jadwal Sidang sends one request by kelompok ID for a two-member project', async ({ page }) => {
+    await setupMockRole(page, 'koordinator');
+    const requests = [];
+    await page.route(/\/api\/koordinator\/sidang\/schedule$/, async (route) => {
+      requests.push(route.request().postDataJSON());
+      await route.fulfill({ status: 201, json: { message: 'Sidang kelompok berhasil dijadwalkan' } });
+    });
+    await page.goto('/dashboard/koordinator/jadwal-sidang');
+    await page.getByRole('button', { name: /Jadwalkan/i }).first().click();
+    const form = page.getByTestId('jadwal-sidang-form');
+    await form.getByRole('combobox', { name: 'Mahasiswa / Kelompok' }).click();
+    await page.getByRole('option', { name: /Kelompok Proyek Cloud Native.*Anggota Pertama.*Anggota Kedua/ }).click();
+    await form.getByLabel('Tanggal').fill('2026-12-21');
+    await form.getByLabel('Waktu').fill('11:00');
+    await form.getByLabel('Ruangan').fill('Lab 1');
+    await form.getByRole('combobox', { name: 'Penguji Utama' }).click();
+    await page.getByRole('option', { name: /Siti Nurhayati/ }).click();
+    await form.getByRole('button', { name: 'Jadwalkan', exact: true }).click();
+    await expect(form).toBeHidden();
+
+    expect(requests).toEqual([{
+      kelompok_id: 'KLP001', jadwal_id: 'JDW001', penguji_id: '11',
+      tanggal: '2026-12-21', waktu: '11:00:00', ruangan: 'Lab 1',
+    }]);
+  });
+
+  test('Assign Pembimbing treats a one-member project as a kelompok', async ({ page }) => {
+    await setupMockRole(page, 'koordinator');
+    await page.route(/\/api\/koordinator\/mahasiswa$/, (route) => route.fulfill({ json: [{
+      id: 'MHS1', nama: 'Anggota Mandiri', npm: '12345',
+      kelompok_id: 'KLP1', kelompok_nama: 'Kelompok Mandiri', track: 'proyek3',
+      anggota: [{ id: 'MHS1', nama: 'Anggota Mandiri', npm: '12345' }],
+      status_proposal: 'approved', dosen_id: null,
+    }] }));
+    await page.goto('/dashboard/koordinator/approve-pembimbing');
+    const row = page.getByRole('row').filter({ hasText: 'Kelompok Mandiri' });
+    await expect(row).toContainText('Anggota Mandiri');
+    await row.getByRole('button', { name: 'Assign' }).click();
+    await expect(page.getByRole('dialog')).toContainText('Kelompok Mandiri');
   });
 
   test('Koordinator pages: Table stackOnMobile with data-label, StatusBadge, Field bindings, and visible search labels', async ({ page }) => {

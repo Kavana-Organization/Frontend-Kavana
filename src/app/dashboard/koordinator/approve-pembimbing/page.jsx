@@ -33,7 +33,7 @@ import { koordinatorAPI } from '@/lib/api';
 import { TITLE_MAP } from '@/lib/constants';
 
 function isProyekKelompok(item) {
-  return String(item?.track || '').includes('proyek') && Array.isArray(item?.anggota) && item.anggota.length > 1;
+  return String(item?.track || '').includes('proyek') && Boolean(item?.kelompok_id);
 }
 
 export default function ApprovePembimbingPage() {
@@ -45,6 +45,7 @@ export default function ApprovePembimbingPage() {
   const [dosen, setDosen] = useState([]);
   const [modal, setModal] = useState(null);
   const [selectedDosen, setSelectedDosen] = useState('');
+  const [selectedDosenKedua, setSelectedDosenKedua] = useState('');
 
   const pageTitle = useMemo(() => {
     const segments = String(pathname || '').split('/').filter(Boolean);
@@ -80,8 +81,18 @@ export default function ApprovePembimbingPage() {
       toast.error('Pilih dosen');
       return;
     }
+    if (internship && (!selectedDosenKedua || selectedDosenKedua === selectedDosen)) {
+      toast.error('Pilih dua dosen pembimbing yang berbeda untuk internship');
+      return;
+    }
+    const enrollment = selectedMahasiswa?.enrollments?.find((item) => (
+      item.track === selectedMahasiswa.track && item.status === 'active'
+      && (!isProyekKelompok(selectedMahasiswa) || item.enrollment_kelompok_id === selectedMahasiswa.kelompok_id)
+    ));
     try {
-      const res = await koordinatorAPI.assignDosen(modal, selectedDosen);
+      const res = await koordinatorAPI.assignDosen(
+        modal, selectedDosen, internship ? selectedDosenKedua : null, enrollment?.enrollment_id,
+      );
       if (res.ok) {
         toast.success('Dosen berhasil ditugaskan!');
         setModal(null);
@@ -97,6 +108,7 @@ export default function ApprovePembimbingPage() {
   const needAssign = mahasiswa.filter((m) => !m.dosen_id && m.status_proposal === 'approved');
   const assigned = mahasiswa.filter((m) => !!m.dosen_id);
   const selectedMahasiswa = mahasiswa.find((item) => item.id === modal);
+  const internship = String(selectedMahasiswa?.track || '').startsWith('internship');
 
   if (loading) {
     return <LoadingState variant="table" label="Memuat data penugasan pembimbing" />;
@@ -163,7 +175,9 @@ export default function ApprovePembimbingPage() {
               <TableBody>
                 {needAssign.map((m) => {
                   const kelompok = isProyekKelompok(m);
-                  const displayName = kelompok ? (m.kelompok_nama || 'Kelompok Proyek') : (m.nama || '-');
+                  const tanpaKelompok = String(m.track || '').includes('proyek') && !kelompok;
+                  const displayName = kelompok ? (m.kelompok_nama || 'Kelompok Proyek')
+                    : tanpaKelompok ? 'Kelompok proyek belum tercatat' : (m.nama || '-');
                   const anggotaNama = (m.anggota || []).map((anggota) => anggota.nama).join(' • ');
                   const anggotaNpm = (m.anggota || []).map((anggota) => anggota.npm).join(' • ');
 
@@ -199,9 +213,11 @@ export default function ApprovePembimbingPage() {
                         <Button
                           type="button"
                           size="sm"
+                          disabled={tanpaKelompok}
                           onClick={() => {
                             setModal(m.id);
                             setSelectedDosen('');
+                            setSelectedDosenKedua('');
                           }}
                         >
                           <UserPlus className="h-3.5 w-3.5" />
@@ -258,6 +274,25 @@ export default function ApprovePembimbingPage() {
               </Select>
             )}
           </Field>
+
+          {internship && (
+            <Field label="Dosen Pembimbing Kedua" required>
+              {(a11y) => (
+                <Select name="dosen_id_2" value={selectedDosenKedua} onValueChange={setSelectedDosenKedua}>
+                  <SelectTrigger id={a11y.id} aria-describedby={a11y['aria-describedby']} className="w-full">
+                    <SelectValue placeholder="Pilih pembimbing kedua" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {dosen.map((d) => (
+                      <SelectItem key={d.id} value={String(d.id)} disabled={String(d.id) === selectedDosen}>
+                        {d.nama}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </Field>
+          )}
 
           <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-[var(--line)]">
             <Button type="button" variant="outline" onClick={() => setModal(null)}>

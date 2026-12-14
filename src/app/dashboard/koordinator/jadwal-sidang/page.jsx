@@ -37,7 +37,7 @@ import { TITLE_MAP } from '@/lib/constants';
 import { formatAcademicDate } from '@/lib/status-tone';
 import { cn } from '@/lib/utils';
 
-const INITIAL_FORM = { mahasiswa_id: '', penguji_id: '', tanggal: '', waktu: '', ruangan: '' };
+const INITIAL_FORM = { target: '', penguji_id: '', tanggal: '', waktu: '', ruangan: '' };
 
 const HASIL_OPTIONS = [
   { value: 'lulus', label: 'Lulus (Tanpa Revisi)' },
@@ -45,41 +45,9 @@ const HASIL_OPTIONS = [
   { value: 'tidak_lulus', label: 'Tidak Lulus' },
 ];
 
-function buildGroupOptionValue(memberIds) {
-  const ids = (Array.isArray(memberIds) ? memberIds : [])
-    .map((id) => String(id))
-    .filter(Boolean)
-    .join(',');
-  return `group:${ids}`;
-}
-
-function buildMahasiswaOptionValue(id) {
-  return `mhs:${id}`;
-}
-
 function normalizeId(value) {
   const id = String(value ?? '').trim();
   return id || null;
-}
-
-function parseSelectedMahasiswaIds(value) {
-  if (!value) return [];
-
-  if (value.startsWith('group:')) {
-    return value
-      .slice('group:'.length)
-      .split(',')
-      .map(normalizeId)
-      .filter(Boolean);
-  }
-
-  if (value.startsWith('mhs:')) {
-    const id = normalizeId(value.slice('mhs:'.length));
-    return id ? [id] : [];
-  }
-
-  const fallbackId = normalizeId(value);
-  return fallbackId ? [fallbackId] : [];
 }
 
 function formatTanggal(value) {
@@ -127,7 +95,8 @@ export default function JadwalSidangPage() {
   const [jadwal, setJadwal] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(INITIAL_FORM);
-  const [mahasiswa, setMahasiswa] = useState([]);
+  const [kandidat, setKandidat] = useState([]);
+  const [menjadwalkan, setMenjadwalkan] = useState(false);
   const [penguji, setPenguji] = useState([]);
   const [hasilTarget, setHasilTarget] = useState(null);
   const [hasilForm, setHasilForm] = useState({ hasil_sidang: 'lulus', catatan_sidang: '' });
@@ -151,9 +120,9 @@ export default function JadwalSidangPage() {
 
   const loadData = async () => {
     try {
-      const [sidangRes, mahasiswaRes, pengujiRes] = await Promise.all([
+      const [sidangRes, kandidatRes, pengujiRes] = await Promise.all([
         koordinatorAPI.getAllSidang(),
-        koordinatorAPI.getMahasiswaList(),
+        koordinatorAPI.getSidangCandidates(),
         koordinatorAPI.getPengujiList(),
       ]);
 
@@ -163,7 +132,8 @@ export default function JadwalSidangPage() {
       } else {
         setLoadError(true);
       }
-      if (mahasiswaRes.ok) setMahasiswa(Array.isArray(mahasiswaRes.data) ? mahasiswaRes.data : []);
+      setKandidat(kandidatRes.ok && Array.isArray(kandidatRes.data) ? kandidatRes.data : []);
+      if (!kandidatRes.ok) setLoadError(true);
       if (pengujiRes.ok) setPenguji(Array.isArray(pengujiRes.data) ? pengujiRes.data : []);
     } catch (err) {
       console.error(err);
@@ -174,95 +144,23 @@ export default function JadwalSidangPage() {
     }
   };
 
-  const scheduledIds = useMemo(() => {
-    return new Set(jadwal.map((item) => String(item?.mahasiswa_id ?? '')).filter(Boolean));
-  }, [jadwal]);
+  const opsiKandidat = useMemo(() => kandidat.map((item) => ({
+    value: item.kelompok_id ? `kelompok:${item.kelompok_id}:${item.jadwal_id ?? ''}` : `mahasiswa:${item.id}`,
+    label: item.kelompok_id ? (item.kelompok_nama || `Kelompok ${item.kelompok_id}`) : item.nama,
+    members: item.kelompok_id ? item.anggota?.map((member) => member.nama).filter(Boolean).join(', ') : null,
+    dosenId: normalizeId(item.dosen_id),
+    target: item.kelompok_id
+      ? { kelompok_id: item.kelompok_id, jadwal_id: item.jadwal_id }
+      : { mahasiswa_id: item.id },
+    disabled: item.sidang_eligible !== true,
+    reason: item.sidang_ineligible_reason,
+  })).sort((a, b) => a.label.localeCompare(b.label)), [kandidat]);
 
-  const mahasiswaOptions = useMemo(() => {
-    const raw = Array.isArray(mahasiswa) ? mahasiswa : [];
-    const result = [];
-
-    raw.forEach((entry) => {
-      const canBeScheduled = entry?.status_proposal === 'approved' && !!entry?.dosen_id;
-      if (!canBeScheduled) return;
-
-      const isProyek = String(entry?.track || '').includes('proyek');
-      const members = Array.isArray(entry?.anggota) && entry.anggota.length > 0
-        ? entry.anggota
-        : [{ id: entry.id, nama: entry.nama, npm: entry.npm }];
-
-      const availableMembers = members.filter((member) => (
-        member?.id && !scheduledIds.has(String(member.id))
-      ));
-
-      if (availableMembers.length === 0) return;
-
-      const isEligible = entry?.sidang_eligible === true;
-      const reason = entry?.sidang_ineligible_reason || null;
-
-      if (isProyek && entry?.kelompok_id) {
-        const memberIds = availableMembers.map((member) => member.id);
-        const groupName = entry.kelompok_nama || `Kelompok ${entry.kelompok_id}`;
-
-        result.push({
-          value: buildGroupOptionValue(memberIds),
-          label: groupName,
-          sortLabel: groupName,
-          disabled: !isEligible,
-          reason: !isEligible ? reason : null,
-        });
-        return;
-      }
-
-      availableMembers.forEach((member) => {
-        result.push({
-          value: buildMahasiswaOptionValue(member.id),
-          label: member.nama || entry.nama || '-',
-          sortLabel: member.nama || entry.nama || '-',
-          disabled: !isEligible,
-          reason: !isEligible ? reason : null,
-        });
-      });
-    });
-
-    const unique = new Map();
-    result.forEach((item) => {
-      const existing = unique.get(item.value);
-      if (!existing || (existing.disabled && !item.disabled)) {
-        unique.set(item.value, item);
-      }
-    });
-
-    return Array.from(unique.values()).sort((a, b) => {
-      if (a.disabled !== b.disabled) return a.disabled ? 1 : -1;
-      return a.sortLabel.localeCompare(b.sortLabel);
-    });
-  }, [mahasiswa, scheduledIds]);
-
-  const eligibleOptions = useMemo(
-    () => mahasiswaOptions.filter((item) => !item.disabled),
-    [mahasiswaOptions]
-  );
-  const ineligibleOptions = useMemo(
-    () => mahasiswaOptions.filter((item) => item.disabled),
-    [mahasiswaOptions]
-  );
+  const eligibleOptions = opsiKandidat.filter((item) => !item.disabled);
+  const ineligibleOptions = opsiKandidat.filter((item) => item.disabled);
   const hasRemainingCandidate = eligibleOptions.length > 0;
-
-  const selectedDosenId = useMemo(() => {
-    const ids = parseSelectedMahasiswaIds(form.mahasiswa_id);
-    if (ids.length === 0) return null;
-    const raw = Array.isArray(mahasiswa) ? mahasiswa : [];
-    for (const entry of raw) {
-      const members = Array.isArray(entry?.anggota) && entry.anggota.length > 0
-        ? entry.anggota
-        : [{ id: entry.id }];
-      if (members.some((m) => ids.includes(normalizeId(m?.id)))) {
-        return normalizeId(entry?.dosen_id);
-      }
-    }
-    return null;
-  }, [form.mahasiswa_id, mahasiswa]);
+  const selected = eligibleOptions.find((item) => item.value === form.target);
+  const selectedDosenId = selected?.dosenId;
 
   const conflictWarning = useMemo(() => {
     const pengujiId = normalizeId(form.penguji_id);
@@ -279,6 +177,12 @@ export default function JadwalSidangPage() {
       return String(j?.tanggal || '').slice(0, 10) === tanggal
         && normalizeWaktu(j?.waktu) === waktu;
     });
+
+    if (form.ruangan.trim() && slotJadwal.some(
+      (item) => item.ruangan?.trim().toLowerCase() === form.ruangan.trim().toLowerCase()
+    )) {
+      return 'Ruangan sudah dipakai pada tanggal dan jam tersebut.';
+    }
 
     if (selectedDosenId) {
       const conflict = slotJadwal.find((j) => (
@@ -299,7 +203,7 @@ export default function JadwalSidangPage() {
     }
 
     return null;
-  }, [form.penguji_id, form.tanggal, form.waktu, selectedDosenId, jadwal]);
+  }, [form.penguji_id, form.tanggal, form.waktu, form.ruangan, selectedDosenId, jadwal]);
 
   const groupedJadwal = useMemo(() => {
     const raw = Array.isArray(jadwal) ? jadwal : [];
@@ -312,7 +216,9 @@ export default function JadwalSidangPage() {
       if (!proyekKelompok) {
         result.push({
           ...entry,
-          display_nama: entry?.mahasiswa_nama || entry?.nama || '-',
+          display_nama: isProyekTrack(entry?.track)
+            ? (entry.kelompok_nama || 'Kelompok proyek belum tercatat')
+            : (entry?.mahasiswa_nama || entry?.nama || '-'),
           display_npm: entry?.npm || '-',
           anggota_nama: [entry?.mahasiswa_nama || entry?.nama].filter(Boolean),
         });
@@ -385,65 +291,34 @@ export default function JadwalSidangPage() {
     );
   }, [groupedJadwal, selectedDateFilter]);
 
-  const handleSchedule = async (e) => {
-    e.preventDefault();
+  const handleSchedule = async (event) => {
+    event.preventDefault();
+    if (menjadwalkan || conflictWarning) return;
 
-    if (!form.mahasiswa_id || !form.penguji_id || !form.tanggal || !form.waktu || !form.ruangan.trim()) {
-      toast.error('Lengkapi semua field wajib');
+    if (!selected || !form.penguji_id || !form.tanggal || !form.waktu || !form.ruangan.trim()) {
+      toast.error('Pilih peserta dan lengkapi jadwal sidang');
       return;
     }
 
-    const targetMahasiswaIds = parseSelectedMahasiswaIds(form.mahasiswa_id);
-    if (targetMahasiswaIds.length === 0) {
-      toast.error('Target mahasiswa tidak valid');
-      return;
-    }
-
-    const payloadBase = {
-      penguji_id: form.penguji_id,
-      tanggal: form.tanggal,
-      waktu: form.waktu.length === 5 ? `${form.waktu}:00` : form.waktu,
-      ruangan: form.ruangan.trim(),
-    };
-
+    setMenjadwalkan(true);
     try {
-      let successCount = 0;
-      let failedCount = 0;
-      let firstError = '';
-
-      for (const mahasiswaId of targetMahasiswaIds) {
-        const res = await koordinatorAPI.scheduleSidang({
-          ...payloadBase,
-          mahasiswa_id: mahasiswaId,
-        });
-
-        if (res.ok) {
-          successCount += 1;
-        } else {
-          failedCount += 1;
-          if (!firstError) firstError = res.error || '';
-        }
+      const result = await koordinatorAPI.scheduleSidang({
+        ...selected.target,
+        penguji_id: form.penguji_id,
+        tanggal: form.tanggal,
+        waktu: form.waktu.length === 5 ? `${form.waktu}:00` : form.waktu,
+        ruangan: form.ruangan.trim(),
+      });
+      if (!result.ok) {
+        toast.error(result.error || 'Gagal menjadwalkan sidang');
+        return;
       }
-
-      if (successCount > 0) {
-        toast.success(
-          successCount > 1
-            ? `Jadwal sidang berhasil dibuat untuk ${successCount} mahasiswa`
-            : 'Jadwal sidang berhasil dibuat'
-        );
-        loadData();
-      }
-
-      if (failedCount > 0) {
-        toast.error(firstError || `Gagal menjadwalkan ${failedCount} mahasiswa`);
-      }
-
-      if (failedCount === 0) {
-        setShowModal(false);
-        setForm(INITIAL_FORM);
-      }
-    } catch {
-      toast.error('Kesalahan jaringan');
+      toast.success(result.data?.message || 'Jadwal sidang berhasil dibuat');
+      setShowModal(false);
+      setForm(INITIAL_FORM);
+      await loadData();
+    } finally {
+      setMenjadwalkan(false);
     }
   };
 
@@ -680,8 +555,8 @@ export default function JadwalSidangPage() {
               {(a11y) => (
                 <Select
                   name="mahasiswa_id"
-                  value={form.mahasiswa_id}
-                  onValueChange={(value) => setForm({ ...form, mahasiswa_id: value })}
+                  value={form.target}
+                  onValueChange={(value) => setForm({ ...form, target: value })}
                 >
                   <SelectTrigger
                     id={a11y.id}
@@ -693,7 +568,7 @@ export default function JadwalSidangPage() {
                   <SelectContent className="bg-[var(--surface-raised)] border-[var(--line)]">
                     {eligibleOptions.map((item) => (
                       <SelectItem key={item.value} value={item.value}>
-                        {item.label}
+                        {item.label}{item.members ? ` · ${item.members}` : ''}
                       </SelectItem>
                     ))}
                     {ineligibleOptions.length > 0 ? (
@@ -830,9 +705,9 @@ export default function JadwalSidangPage() {
             <Button type="button" variant="outline" onClick={() => setShowModal(false)}>
               Batal
             </Button>
-            <Button type="submit">
+            <Button type="submit" disabled={menjadwalkan || Boolean(conflictWarning)}>
               <UserRound className="h-4 w-4" />
-              <span>Jadwalkan</span>
+              <span>{menjadwalkan ? 'Menjadwalkan…' : 'Jadwalkan'}</span>
             </Button>
           </div>
         </form>

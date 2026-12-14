@@ -245,7 +245,9 @@ export default function ValidasiProposalPage() {
                       )}
                       <TableCell data-label="Mahasiswa / Kelompok" className="whitespace-normal break-words">
                         <div className="font-medium text-[var(--text-strong)]">
-                          {p.kelompok_nama || p.nama || p.mahasiswa_nama || '-'}
+                          {String(p.track || '').includes('proyek')
+                            ? (p.kelompok_nama || (p.kelompok_id ? `Kelompok ${p.kelompok_id}` : 'Kelompok proyek belum tercatat'))
+                            : (p.nama || p.mahasiswa_nama || '-')}
                         </div>
                         <div className="mt-1 flex flex-wrap gap-1.5">
                           {et ? <Badge variant={et.variant}>{et.label}</Badge> : null}

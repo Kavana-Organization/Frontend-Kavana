@@ -108,8 +108,8 @@ function aggregateBimbinganForDisplay(list) {
       map.set(key, {
         ...item,
         display_key: key,
-        display_name: item.mahasiswa_nama || '-',
-        display_sub: item.npm || '-',
+        display_name: isProyek ? 'Kelompok proyek belum tercatat' : (item.mahasiswa_nama || '-'),
+        display_sub: isProyek ? (item.mahasiswa_nama || '-') : (item.npm || '-'),
         ids: [item.id],
         status,
         is_group: false,
@@ -126,7 +126,8 @@ function aggregateBimbinganForDisplay(list) {
         ...item,
         display_key: key,
         display_name: item.kelompok_nama || `Kelompok ${item.kelompok_id}`,
-        display_sub: `Perwakilan: ${item.mahasiswa_nama || '-'}`,
+        display_sub: item.mahasiswa_nama || '-',
+        anggota_nama: [item.mahasiswa_nama].filter(Boolean),
         ids: [item.id],
         status,
         is_group: true,
@@ -135,6 +136,10 @@ function aggregateBimbinganForDisplay(list) {
     }
 
     current.ids.push(item.id);
+    if (item.mahasiswa_nama && !current.anggota_nama.includes(item.mahasiswa_nama)) {
+      current.anggota_nama.push(item.mahasiswa_nama);
+      current.display_sub = current.anggota_nama.join(', ');
+    }
     current.status = pickDisplayStatus(current.status, status);
   });
 

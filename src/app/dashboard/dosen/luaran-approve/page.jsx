@@ -192,11 +192,14 @@ export default function LuaranDosenPage() {
                           </TableCell>
                         )}
                         <TableCell className="min-w-0">
-                          <p className="text-sm font-medium text-[var(--text-strong)]">{item.mahasiswa_nama}</p>
-                          <p className="text-xs text-[var(--text-muted)] font-mono">{item.npm}</p>
-                          {item.kelompok_nama && (
-                            <p className="text-xs text-[var(--text-muted)]">{item.kelompok_nama}</p>
-                          )}
+                          <p className="text-sm font-medium text-[var(--text-strong)]">
+                            {item.kelompok_nama || (item.track?.startsWith('proyek') ? 'Kelompok proyek belum tercatat' : item.mahasiswa_nama)}
+                          </p>
+                          <p className="text-xs text-[var(--text-muted)]">
+                            {item.kelompok_nama || item.track?.startsWith('proyek')
+                              ? (item.anggota_nama || [item.mahasiswa_nama]).filter(Boolean).join(', ')
+                              : item.npm}
+                          </p>
                         </TableCell>
                         <TableCell className="min-w-0">
                           <p className="text-sm text-[var(--text-strong)]">{item.luaran_nama}</p>

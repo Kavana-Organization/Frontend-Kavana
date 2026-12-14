@@ -545,6 +545,8 @@ export const koordinatorAPI = {
             return result;
         }),
 
+    getSidangCandidates: () => apiRequest('/api/koordinator/sidang/kandidat', { skipCache: true }),
+
     scheduleSidang: (data) =>
         apiRequest('/api/koordinator/sidang/schedule', {
             method: 'POST',
@@ -599,7 +601,7 @@ export const koordinatorAPI = {
         const grouped = options.grouped !== false;
         return apiRequest(`/api/koordinator/mahasiswa${grouped ? '' : '?grouped=false'}`);
     },
-    getAllSidang: () => apiRequest('/api/koordinator/sidang'),
+    getAllSidang: () => apiRequest('/api/koordinator/sidang', { skipCache: true }),
     getPengujiList: () => apiRequest('/api/koordinator/penguji'),
 };
 

@@ -34,9 +34,8 @@ function formatTanggal(value) {
   return tanggal.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-function SatuLuaran({ item, adaKelompok, onKirim }) {
+function SatuLuaran({ item, proyek, adaKelompok, onKirim }) {
   const [teks, setTeks] = useState(item.teks || '');
-  const [berlakuKelompok, setBerlakuKelompok] = useState(false);
   const [berkas, setBerkas] = useState(null);
   const [mengirim, setMengirim] = useState(false);
 
@@ -49,7 +48,7 @@ function SatuLuaran({ item, adaKelompok, onKirim }) {
     const hasil = await onKirim(item, {
       berkas,
       teks: butuhBerkas ? null : teks.trim(),
-      berlakuKelompok: adaKelompok && berlakuKelompok,
+      berlakuKelompok: proyek && adaKelompok,
     });
     setMengirim(false);
     if (hasil) setBerkas(null);
@@ -135,22 +134,16 @@ function SatuLuaran({ item, adaKelompok, onKirim }) {
           </div>
         )}
 
-        {adaKelompok && (
-          <label className="flex items-center gap-2 text-xs text-[var(--text-body)]">
-            <input
-              type="checkbox"
-              checked={berlakuKelompok}
-              onChange={(e) => setBerlakuKelompok(e.target.checked)}
-              className="h-4 w-4"
-            />
-            Kirim untuk seluruh anggota kelompok saya
-          </label>
+        {proyek && (
+          <p className="text-xs text-[var(--text-muted)]">
+            {adaKelompok ? 'Luaran ini dikirim untuk seluruh anggota kelompok.' : 'Buat atau gabung kelompok untuk mengirim luaran.'}
+          </p>
         )}
 
         <Button
           type="button"
           onClick={kirim}
-          disabled={mengirim}
+          disabled={mengirim || (proyek && !adaKelompok)}
           data-testid={`luaran-kirim-${item.id}`}
         >
           {butuhBerkas ? <FileUp className="h-4 w-4" /> : item.jenis === 'link' ? <Link2 className="h-4 w-4" /> : <Send className="h-4 w-4" />}
@@ -251,6 +244,7 @@ export default function LuaranMahasiswaPage() {
             <SatuLuaran
               key={item.id}
               item={item}
+              proyek={String(data.enrollment?.track || '').startsWith('proyek')}
               adaKelompok={Boolean(data.enrollment?.kelompok_id)}
               onKirim={kirim}
             />
