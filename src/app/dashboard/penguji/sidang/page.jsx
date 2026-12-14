@@ -312,7 +312,7 @@ export default function PengujiSidangPage() {
                   <span>Daftar Jadwal Sidang</span>
                 </CardTitle>
                 <CardDescription className="text-[var(--text-muted)]">
-                  Pilih sesi sidang untuk melihat detail jadwal, berkas, dan mengisi penilaian.
+                  Pilih sesi sidang untuk melihat detail jadwal, berkas, dan mencatat keputusan.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-2.5">
@@ -459,14 +459,14 @@ export default function PengujiSidangPage() {
             ) : null}
           </div>
 
-          {/* Right Pane: Evaluation Form */}
+          {/* Right Pane: Defense Outcome */}
           <div data-testid="sidang-right-pane" className="min-w-0">
             <Card variant="muted">
               <CardHeader>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <CardTitle className="flex items-center gap-2 text-[var(--text-strong)]">
                     <UserRound className="h-4 w-4 shrink-0" />
-                    <span>Form Penilaian Sidang</span>
+                    <span>Keputusan Sidang</span>
                   </CardTitle>
                   {hasilTarget ? (
                     <StatusBadge status={getStatusKey(hasilTarget.status)} label={statusLabel(hasilTarget.status)} />
@@ -483,7 +483,7 @@ export default function PengujiSidangPage() {
                   <EmptyState
                     icon={GraduationCap}
                     title="Pilih sesi sidang"
-                    description="Pilih salah satu jadwal sidang di panel kiri untuk memulai penilaian."
+                    description="Pilih salah satu jadwal sidang di panel kiri untuk mencatat keputusan."
                   />
                 ) : isTargetCompleted ? (
                   <div className="space-y-4">

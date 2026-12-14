@@ -102,7 +102,7 @@ const ROLE_FAQ_ITEMS = {
       category: 'Dosen Penguji',
       question: 'Di mana saya melihat jadwal sidang dan dokumen laporan mahasiswa?',
       answer:
-        'Buka menu Sidang Penguji untuk melihat daftar jadwal sidang yang ditugaskan kepada Anda, mengunduh berkas laporan, serta mengisi nilai dan catatan revisi pada panel penilaian.',
+        'Buka menu Sidang Penguji untuk melihat daftar jadwal sidang yang ditugaskan kepada Anda, mengunduh berkas laporan, serta mencatat keputusan dan catatan revisi pada panel Keputusan Sidang.',
     },
     {
       id: 'faq-penguji-2',

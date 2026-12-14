@@ -378,6 +378,39 @@ async function checkNoHorizontalOverflow(page) {
 }
 
 test.describe('Task 14 — Koordinator & Kaprodi Pages Redesign', () => {
+
+  test('Luaran Proyek resets an edit when switching to a completed track period', async ({ page }) => {
+    await setupMockRole(page, 'koordinator');
+    await page.route(/\/api\/koordinator\/luaran(?:\/progres)?\?jadwal_id=/, async (route) => {
+      const url = new URL(route.request().url());
+      const id = Number(url.searchParams.get('jadwal_id'));
+      const jadwal = mockPeriodes.find((item) => item.id === id);
+      const isProgress = url.pathname.endsWith('/progres');
+      const daftar = isProgress ? [] : [{
+        id: `luaran-${id}`,
+        nama: id === 1 ? 'Poster Proyek 2' : 'Laporan Internship 1',
+        jenis: 'link',
+        wajib: true,
+      }];
+      await route.fulfill({ json: { jadwal, daftar } });
+    });
+    await page.goto('/dashboard/koordinator/luaran-proyek');
+
+    const periode = page.getByLabel('Periode', { exact: true });
+    await expect(periode).toHaveValue('1');
+    await page.getByRole('button', { name: 'Ubah Poster Proyek 2' }).click();
+    await expect(page.getByLabel('Nama luaran')).toHaveValue('Poster Proyek 2');
+
+    await periode.selectOption('2');
+    await expect(page.getByText('Laporan Internship 1', { exact: true })).toBeVisible();
+    await expect(page.getByText('Periode selesai.', { exact: false })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Salin dari periode lalu' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Ubah Laporan Internship 1' })).toHaveCount(0);
+
+    await periode.selectOption('1');
+    await expect(page.getByLabel('Nama luaran')).toHaveValue('');
+  });
+
   test.setTimeout(60000);
   test.use({ navigationTimeout: 60000 });
 

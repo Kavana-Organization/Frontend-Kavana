@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArchiveRestore, ClipboardList, FilePlus2, Pencil, Trash2, X } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -15,8 +15,9 @@ import {
 } from '@/components/ui/table';
 import { PageHeader } from '@/components/layout/page-header';
 import { StatusBadge } from '@/components/shared/status-badge';
+import { ConfirmActionDialog } from '@/components/shared/confirm-action-dialog';
 import { LoadingState } from '@/components/shared/loading-state';
-import { EmptyState } from '@/components/shared/empty-state';
+import { EmptyState, ErrorState } from '@/components/shared/empty-state';
 import { ScopeBadge, pesanKosongLingkup, useLingkup } from '@/components/shared/scope-badge';
 import { apiRequest } from '@/lib/api';
 import { TITLE_MAP } from '@/lib/constants';
@@ -29,6 +30,16 @@ const JENIS = [
   { id: 'teks', label: 'Teks' },
   { id: 'konfirmasi', label: 'Konfirmasi' },
 ];
+
+const NAMA_TRACK = { 2: 'Proyek 1', 3: 'Proyek 2', 5: 'Proyek 3', 7: 'Internship 1', 8: 'Internship 2' };
+const NAMA_JALUR = { regular: 'Reguler', rpl: 'RPL', both: 'Reguler dan RPL' };
+
+function labelPeriode(periode) {
+  const track = NAMA_TRACK[periode.semester] || `Semester ${periode.semester}`;
+  const jalur = NAMA_JALUR[periode.jalur_scope];
+  return [track, periode.nama, jalur, periode.status === 'completed' ? 'Selesai' : null]
+    .filter(Boolean).join(' · ');
+}
 
 const FORM_KOSONG = {
   id: null,
@@ -47,83 +58,82 @@ function formatTanggal(value) {
 }
 
 export default function LuaranProyekPage() {
-  const [memuat, setMemuat] = useState(true);
   const [jadwal, setJadwal] = useState([]);
+  const [memuatJadwal, setMemuatJadwal] = useState(true);
+  const [galatJadwal, setGalatJadwal] = useState(null);
+  const [versiJadwal, setVersiJadwal] = useState(0);
   const [jadwalId, setJadwalId] = useState('');
-  const [luaran, setLuaran] = useState([]);
-  const [periode, setPeriode] = useState(null);
-  const [progres, setProgres] = useState([]);
+  const [hasilPeriode, setHasilPeriode] = useState(null);
+  const [versi, setVersi] = useState(0);
   const [form, setForm] = useState(FORM_KOSONG);
-  const [menyimpan, setMenyimpan] = useState(false);
+  const [aksi, setAksi] = useState(null);
+  const [targetNonaktif, setTargetNonaktif] = useState(null);
   const { lingkup } = useLingkup();
 
   const judul = TITLE_MAP['luaran-proyek'] || 'Luaran Proyek';
+  const periode = jadwal.find((item) => String(item.id) === jadwalId);
+  const hasil = hasilPeriode?.id === jadwalId ? hasilPeriode : null;
+  const selesai = (hasil?.luaran.data?.jadwal?.status || periode?.status) === 'completed';
+  const luaran = hasil?.luaran.ok ? hasil.luaran.data?.daftar || [] : [];
+  const progres = hasil?.progres.ok ? hasil.progres.data?.daftar || [] : [];
+  const bisaUbah = Boolean(periode && hasil?.luaran.ok && !selesai && !aksi);
 
-  const muatJadwal = useCallback(async () => {
-    const res = await apiRequest('/api/koordinator/jadwal');
-    if (res.ok) {
-      const daftar = Array.isArray(res.data) ? res.data : [];
-      setJadwal(daftar);
-      setJadwalId((sebelumnya) => sebelumnya || (daftar[0] ? String(daftar[0].id) : ''));
-    }
-    setMemuat(false);
-  }, []);
-
-  const muatLuaran = useCallback(async (id) => {
-    if (!id) {
-      setLuaran([]);
-      setPeriode(null);
-      return;
-    }
-    const res = await apiRequest(`/api/koordinator/luaran?jadwal_id=${encodeURIComponent(id)}`, { skipCache: true });
-    if (!res.ok) {
-      toast.error(res.error || 'Gagal memuat luaran');
-      setLuaran([]);
-      return;
-    }
-    setLuaran(Array.isArray(res.data?.daftar) ? res.data.daftar : []);
-    setPeriode(res.data?.jadwal || null);
-  }, []);
-
-  const muatProgres = useCallback(async (id) => {
-    if (!id) {
-      setProgres([]);
-      return;
-    }
-    const res = await apiRequest(`/api/koordinator/luaran/progres?jadwal_id=${encodeURIComponent(id)}`, { skipCache: true });
-    setProgres(res.ok && Array.isArray(res.data?.daftar) ? res.data.daftar : []);
-  }, []);
+  const muatUlang = () => setVersi((nilai) => nilai + 1);
 
   useEffect(() => {
-    muatJadwal();
-  }, [muatJadwal]);
+    let aktif = true;
+    apiRequest('/api/koordinator/jadwal').then((res) => {
+      if (!aktif) return;
+      if (res.ok) {
+        const daftar = Array.isArray(res.data) ? res.data : [];
+        setJadwal(daftar);
+        const awal = daftar.find((item) => item.status === 'active')
+          || daftar.find((item) => item.status !== 'completed') || daftar[0];
+        setJadwalId((id) => id || (awal ? String(awal.id) : ''));
+      } else {
+        setGalatJadwal(res.error || 'Gagal memuat periode');
+      }
+      setMemuatJadwal(false);
+    });
+    return () => { aktif = false; };
+  }, [versiJadwal]);
+
+  const ulangiJadwal = () => {
+    setMemuatJadwal(true);
+    setGalatJadwal(null);
+    setVersiJadwal((nilai) => nilai + 1);
+  };
 
   useEffect(() => {
-    muatLuaran(jadwalId);
-    muatProgres(jadwalId);
-  }, [jadwalId, muatLuaran, muatProgres]);
+    if (!jadwalId) return;
+    let aktif = true;
+    const query = `?jadwal_id=${encodeURIComponent(jadwalId)}`;
+    Promise.all([
+      apiRequest(`/api/koordinator/luaran${query}`, { skipCache: true }),
+      apiRequest(`/api/koordinator/luaran/progres${query}`, { skipCache: true }),
+    ]).then(([hasilLuaran, hasilProgres]) => {
+      if (aktif) setHasilPeriode({ id: jadwalId, luaran: hasilLuaran, progres: hasilProgres });
+    });
+    return () => { aktif = false; };
+  }, [jadwalId, versi]);
 
-  const ringkasan = useMemo(() => {
-    const wajib = luaran.filter((l) => l.wajib).length;
-    const totalDisetujui = luaran.reduce((sum, l) => sum + Number(l.submission?.disetujui || 0), 0);
-    const totalSubmission = luaran.reduce((sum, l) => sum + Number(l.submission?.total || 0), 0);
-    return { wajib, totalDisetujui, totalSubmission };
-  }, [luaran]);
+  const ringkasan = {
+    wajib: luaran.filter((item) => item.wajib).length,
+    totalDisetujui: luaran.reduce((total, item) => total + Number(item.submission?.disetujui || 0), 0),
+    totalSubmission: luaran.reduce((total, item) => total + Number(item.submission?.total || 0), 0),
+  };
 
   const simpan = async (event) => {
     event.preventDefault();
-    if (!jadwalId) {
-      toast.error('Pilih periode terlebih dahulu');
-      return;
-    }
+    if (!bisaUbah) return;
     if (!form.nama.trim()) {
       toast.error('Nama luaran wajib diisi');
       return;
     }
 
-    setMenyimpan(true);
+    setAksi('simpan');
     const payload = {
-      jadwal_id: jadwalId,
+      ...(!form.id && { jadwal_id: jadwalId }),
       nama: form.nama.trim(),
       deskripsi: form.deskripsi.trim() || null,
       jenis: form.jenis,
@@ -135,7 +145,7 @@ export default function LuaranProyekPage() {
       ? await apiRequest(`/api/koordinator/luaran/${form.id}`, { method: 'PATCH', body: JSON.stringify(payload) })
       : await apiRequest('/api/koordinator/luaran', { method: 'POST', body: JSON.stringify(payload) });
 
-    setMenyimpan(false);
+    setAksi(null);
 
     if (!res.ok) {
       toast.error(res.error || 'Gagal menyimpan luaran');
@@ -144,37 +154,38 @@ export default function LuaranProyekPage() {
 
     toast.success(form.id ? 'Luaran diperbarui' : 'Luaran ditambahkan');
     setForm(FORM_KOSONG);
-    muatLuaran(jadwalId);
-    muatProgres(jadwalId);
+    muatUlang();
   };
 
-  const nonaktifkan = async (item) => {
-    const res = await apiRequest(`/api/koordinator/luaran/${item.id}`, { method: 'DELETE' });
+  const nonaktifkan = async () => {
+    if (!bisaUbah || !targetNonaktif) return;
+    setAksi('nonaktifkan');
+    const res = await apiRequest(`/api/koordinator/luaran/${targetNonaktif.id}`, { method: 'DELETE' });
+    setAksi(null);
     if (!res.ok) {
       toast.error(res.error || 'Gagal menonaktifkan luaran');
       return;
     }
+    if (form.id === targetNonaktif.id) setForm(FORM_KOSONG);
+    setTargetNonaktif(null);
     toast.success('Luaran dinonaktifkan');
-    muatLuaran(jadwalId);
-    muatProgres(jadwalId);
+    muatUlang();
   };
 
   const salin = async () => {
-    if (!jadwalId) {
-      toast.error('Pilih periode terlebih dahulu');
-      return;
-    }
+    if (!bisaUbah) return;
+    setAksi('salin');
     const res = await apiRequest('/api/koordinator/luaran/salin', {
       method: 'POST',
       body: JSON.stringify({ jadwal_id: jadwalId }),
     });
+    setAksi(null);
     if (!res.ok) {
       toast.error(res.error || 'Tidak ada periode sebelumnya untuk disalin');
       return;
     }
     toast.success(res.data?.message || 'Luaran disalin');
-    muatLuaran(jadwalId);
-    muatProgres(jadwalId);
+    muatUlang();
   };
 
   const ubah = (item) => {
@@ -192,7 +203,7 @@ export default function LuaranProyekPage() {
     <div className="space-y-6">
       <PageHeader
         title={judul}
-        subtitle="Tetapkan luaran yang harus dipenuhi mahasiswa pada periode proyek. Persetujuan luaran dilakukan dosen pembimbing."
+        subtitle="Atur luaran berdasarkan track dan periode. Dosen pembimbing meninjau pengumpulan mahasiswa."
       >
         <ScopeBadge />
       </PageHeader>
@@ -200,9 +211,9 @@ export default function LuaranProyekPage() {
       <Card variant="muted">
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <CardTitle className="text-base text-[var(--text-strong)]">Periode proyek</CardTitle>
+            <CardTitle className="text-base text-[var(--text-strong)]">Track dan periode</CardTitle>
             <CardDescription className="text-[var(--text-muted)]">
-              Luaran terikat pada periode, sehingga bisa berbeda tiap angkatan.
+              Pilih periode dari track yang ditugaskan ke akun Anda.
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-end gap-2">
@@ -213,23 +224,34 @@ export default function LuaranProyekPage() {
               id="pilih-periode"
               data-testid="luaran-pilih-periode"
               value={jadwalId}
-              onChange={(e) => setJadwalId(e.target.value)}
+              disabled={memuatJadwal || Boolean(aksi) || jadwal.length === 0}
+              onChange={(event) => {
+                setForm(FORM_KOSONG);
+                setHasilPeriode(null);
+                setJadwalId(event.target.value);
+              }}
               className="h-10 rounded-lg border border-[var(--line)] bg-[var(--surface-raised)] px-3 text-sm text-[var(--text-strong)]"
             >
-              {jadwal.length === 0 && <option value="">Belum ada periode</option>}
+              {jadwal.length === 0 && <option value="">{memuatJadwal ? 'Memuat periode…' : 'Belum ada periode'}</option>}
               {jadwal.map((j) => (
                 <option key={j.id} value={j.id}>
-                  {j.nama} · Semester {j.semester}
+                  {labelPeriode(j)}
                 </option>
               ))}
             </select>
-            <Button type="button" variant="outline" data-testid="luaran-salin" onClick={salin}>
+            <Button type="button" variant="outline" data-testid="luaran-salin" onClick={salin} disabled={!bisaUbah}>
               <ArchiveRestore className="h-4 w-4" />
-              <span>Salin dari periode lalu</span>
+              <span>{aksi === 'salin' ? 'Menyalin…' : 'Salin dari periode lalu'}</span>
             </Button>
           </div>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {galatJadwal && <CardContent><ErrorState description={galatJadwal} onRetry={ulangiJadwal} /></CardContent>}
+        {selesai && (
+          <CardContent>
+            <p className="text-sm text-[var(--text-muted)]">Periode selesai. Daftar luaran dan progres tetap bisa dilihat.</p>
+          </CardContent>
+        )}
+        {hasil?.luaran.ok && <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="rounded-lg border border-[var(--line)] bg-[var(--surface-raised)] p-3">
             <p className="text-xs text-[var(--text-muted)]">Luaran aktif</p>
             <p className="mt-1 text-xl font-semibold text-[var(--text-strong)] font-mono tabular-nums">{luaran.length}</p>
@@ -244,11 +266,11 @@ export default function LuaranProyekPage() {
               {ringkasan.totalDisetujui} / {ringkasan.totalSubmission}
             </p>
           </div>
-        </CardContent>
+        </CardContent>}
       </Card>
 
-      <form onSubmit={simpan} className="rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {periode && !selesai && hasil?.luaran.ok && <form onSubmit={simpan} className="rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-4">
+        <fieldset disabled={Boolean(aksi)} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="lg:col-span-2">
             <label className="text-xs text-[var(--text-muted)]" htmlFor="luaran-nama">Nama luaran</label>
             <Input
@@ -256,6 +278,8 @@ export default function LuaranProyekPage() {
               data-testid="luaran-nama"
               value={form.nama}
               onChange={(e) => setForm((prev) => ({ ...prev, nama: e.target.value }))}
+              required
+              maxLength={150}
               placeholder="Contoh: Laporan Akhir"
               className="mt-1"
             />
@@ -306,9 +330,9 @@ export default function LuaranProyekPage() {
             </label>
           </div>
           <div className="flex items-end gap-2">
-            <Button type="submit" disabled={menyimpan} data-testid="luaran-simpan">
+            <Button type="submit" disabled={!bisaUbah} data-testid="luaran-simpan">
               <FilePlus2 className="h-4 w-4" />
-              <span>{form.id ? 'Simpan perubahan' : 'Tambah luaran'}</span>
+              <span>{aksi === 'simpan' ? 'Menyimpan…' : form.id ? 'Simpan perubahan' : 'Tambah luaran'}</span>
             </Button>
             {Boolean(form.id) && (
               <Button type="button" variant="ghost" onClick={() => setForm(FORM_KOSONG)}>
@@ -317,8 +341,8 @@ export default function LuaranProyekPage() {
               </Button>
             )}
           </div>
-        </div>
-      </form>
+        </fieldset>
+      </form>}
 
       <Card variant="muted">
         <CardHeader>
@@ -328,15 +352,19 @@ export default function LuaranProyekPage() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {memuat ? (
+          {memuatJadwal || (periode && !hasil) ? (
             <LoadingState />
+          ) : hasil && !hasil.luaran.ok ? (
+            <ErrorState description={hasil.luaran.error || 'Gagal memuat luaran'} onRetry={muatUlang} />
           ) : luaran.length === 0 ? (
             <EmptyState
               icon={ClipboardList}
-              title="Belum ada luaran pada periode ini"
+              title={periode ? "Belum ada luaran pada periode ini" : "Belum ada periode yang bisa dipilih"}
               description={pesanKosongLingkup(
                 lingkup,
-                'Tambahkan luaran di formulir atas, atau salin dari periode sebelumnya.'
+                periode && !selesai
+                  ? 'Tambahkan luaran atau salin dari periode sebelumnya dalam track ini. Tenggat ditetapkan ulang setelah disalin.'
+                  : ''
               )}
             />
           ) : (
@@ -349,7 +377,7 @@ export default function LuaranProyekPage() {
                     <TableHead>Wajib</TableHead>
                     <TableHead>Tenggat</TableHead>
                     <TableHead>Disetujui</TableHead>
-                    <TableHead className="text-right">Aksi</TableHead>
+                    {!selesai && <TableHead className="text-right">Aksi</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -371,9 +399,9 @@ export default function LuaranProyekPage() {
                       <TableCell className="text-sm font-mono tabular-nums text-[var(--text-body)]">
                         {item.submission?.disetujui || 0} / {item.submission?.total || 0}
                       </TableCell>
-                      <TableCell className="text-right">
+                      {!selesai && <TableCell className="text-right">
                         <div className="flex justify-end gap-1">
-                          <Button type="button" variant="ghost" size="icon" aria-label={`Ubah ${item.nama}`} onClick={() => ubah(item)}>
+                          <Button type="button" variant="ghost" size="icon" aria-label={`Ubah ${item.nama}`} disabled={!bisaUbah} onClick={() => ubah(item)}>
                             <Pencil className="h-4 w-4" />
                           </Button>
                           <Button
@@ -381,12 +409,13 @@ export default function LuaranProyekPage() {
                             variant="ghost"
                             size="icon"
                             aria-label={`Nonaktifkan ${item.nama}`}
-                            onClick={() => nonaktifkan(item)}
+                            disabled={!bisaUbah}
+                            onClick={() => setTargetNonaktif(item)}
                           >
                             <Trash2 className="h-4 w-4 text-[hsl(var(--ctp-red))]" />
                           </Button>
                         </div>
-                      </TableCell>
+                      </TableCell>}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -404,10 +433,14 @@ export default function LuaranProyekPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {progres.length === 0 ? (
+          {memuatJadwal || (periode && !hasil) ? (
+            <LoadingState />
+          ) : hasil && !hasil.progres.ok ? (
+            <ErrorState description={hasil.progres.error || 'Gagal memuat progres'} onRetry={muatUlang} />
+          ) : progres.length === 0 ? (
             <EmptyState
               icon={ClipboardList}
-              title="Belum ada mahasiswa pada periode ini"
+              title={periode ? "Belum ada mahasiswa pada periode ini" : "Pilih periode untuk melihat progres"}
               description="Daftar progres muncul setelah mahasiswa terdaftar pada periode proyek."
             />
           ) : (
@@ -446,6 +479,16 @@ export default function LuaranProyekPage() {
           )}
         </CardContent>
       </Card>
+
+      <ConfirmActionDialog
+        open={Boolean(targetNonaktif)}
+        onOpenChange={(open) => { if (!open) setTargetNonaktif(null); }}
+        title={`Nonaktifkan ${targetNonaktif?.nama || 'luaran'}?`}
+        description="Luaran ini tidak lagi muncul di daftar aktif. Pengumpulan sebelumnya tetap tersimpan."
+        confirmLabel="Nonaktifkan"
+        loading={aksi === 'nonaktifkan'}
+        onConfirm={nonaktifkan}
+      />
     </div>
   );
 }
