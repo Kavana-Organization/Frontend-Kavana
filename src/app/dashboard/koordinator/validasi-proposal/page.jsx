@@ -176,7 +176,14 @@ export default function ValidasiProposalPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <BulkReviewControls bulk={bulk} total={reviewable.length} label="proposal" />
+          <BulkReviewControls
+            bulk={bulk}
+            total={reviewable.length}
+            label="proposal"
+            emptyMessage={pendingCount
+              ? 'Buka filter Pending untuk memilih proposal yang menunggu validasi.'
+              : 'Aksi massal tersedia saat ada proposal yang menunggu validasi.'}
+          />
           {filtered.length === 0 ? (
             <EmptyState
               icon={ClipboardCheck}
@@ -190,7 +197,7 @@ export default function ValidasiProposalPage() {
             <Table stackOnMobile>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-12">Pilih</TableHead>
+                  {reviewable.length > 0 && <TableHead className="w-12">Pilih</TableHead>}
                   <TableHead>Mahasiswa / Kelompok</TableHead>
                   <TableHead>Judul Proposal</TableHead>
                   <TableHead className="w-[150px]">Track</TableHead>
@@ -209,12 +216,14 @@ export default function ValidasiProposalPage() {
 
                   return (
                     <TableRow key={proposalKey(p)}>
-                      <TableCell data-label="Pilih">
-                        {status === 'pending' && (
-                          <input type="checkbox" className="size-4" {...bulk.checkbox(proposalKey(p))}
-                            aria-label={`Pilih proposal ${p.judul_proyek || p.judul || p.nama || p.id}`} />
-                        )}
-                      </TableCell>
+                      {reviewable.length > 0 && (
+                        <TableCell data-label="Pilih">
+                          {status === 'pending' && (
+                            <input type="checkbox" className="size-4" {...bulk.checkbox(proposalKey(p))}
+                              aria-label={`Pilih proposal ${p.judul_proyek || p.judul || p.nama || p.id}`} />
+                          )}
+                        </TableCell>
+                      )}
                       <TableCell data-label="Mahasiswa / Kelompok" className="whitespace-normal break-words">
                         <div className="font-medium text-[var(--text-strong)]">
                           {p.kelompok_nama || p.nama || p.mahasiswa_nama || '-'}

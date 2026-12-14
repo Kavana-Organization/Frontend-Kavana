@@ -96,8 +96,10 @@ export function useBulkReview(items, review, reload) {
   };
 }
 
-export function BulkReviewControls({ bulk, total, label }) {
-  if (!total) return null;
+export function BulkReviewControls({ bulk, total, label, emptyMessage }) {
+  if (!total && !bulk.decision) {
+    return <p className="mb-4 text-sm text-[var(--text-muted)]">{emptyMessage}</p>;
+  }
   const rejecting = bulk.decision?.status === 'rejected';
   const action = rejecting ? 'Tolak' : 'Setujui';
   const title = `${action} ${bulk.decision?.keys.length ?? 0} ${label}?`;

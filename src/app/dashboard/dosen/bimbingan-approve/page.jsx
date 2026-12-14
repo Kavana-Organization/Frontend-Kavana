@@ -322,7 +322,14 @@ export default function BimbinganApprovePage() {
           </div>
         </CardHeader>
         <CardContent>
-          <BulkReviewControls bulk={bulk} total={reviewable.length} label="sesi bimbingan" />
+          <BulkReviewControls
+            bulk={bulk}
+            total={reviewable.length}
+            label="sesi bimbingan"
+            emptyMessage={waitingCount
+              ? 'Pilih filter sesi yang menunggu persetujuan untuk menggunakan aksi massal.'
+              : 'Aksi massal tersedia saat ada sesi bimbingan yang menunggu persetujuan.'}
+          />
           {filtered.length === 0 ? (
             <EmptyState
               icon={MessageSquare}
@@ -333,7 +340,7 @@ export default function BimbinganApprovePage() {
             <Table stackOnMobile>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-12">Pilih</TableHead>
+                  {reviewable.length > 0 && <TableHead className="w-12">Pilih</TableHead>}
                   <TableHead>Mahasiswa / Kelompok</TableHead>
                   <TableHead className="w-[150px]">Sesi</TableHead>
                   <TableHead>Topik</TableHead>
@@ -347,12 +354,14 @@ export default function BimbinganApprovePage() {
                   const statusLabel = STATUS_LABEL[status] || STATUS_LABEL.waiting;
                   return (
                     <TableRow key={b.display_key}>
-                      <TableCell data-label="Pilih">
-                        {isReviewableStatus(status) && (
-                          <input type="checkbox" className="size-4" {...bulk.checkbox(b.display_key)}
-                            aria-label={`Pilih bimbingan ${b.display_name}, ${b.topik || b.id}`} />
-                        )}
-                      </TableCell>
+                      {reviewable.length > 0 && (
+                        <TableCell data-label="Pilih">
+                          {isReviewableStatus(status) && (
+                            <input type="checkbox" className="size-4" {...bulk.checkbox(b.display_key)}
+                              aria-label={`Pilih bimbingan ${b.display_name}, ${b.topik || b.id}`} />
+                          )}
+                        </TableCell>
+                      )}
                       <TableCell data-label="Mahasiswa" className="whitespace-normal break-words">
                         <button
                           type="button"
