@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import {
@@ -48,6 +48,7 @@ import { useAuthStore } from '@/store/auth-store';
 import { dosenAPI } from '@/lib/api';
 import { TITLE_MAP } from '@/lib/constants';
 import { DashboardDialog } from '@/components/shared/dashboard-dialog';
+import { BulkReviewControls, useBulkReview } from '@/components/shared/bulk-review';
 
 const STATUS_LABEL = {
   approved: 'ACC',
@@ -151,15 +152,7 @@ export default function BimbinganApprovePage() {
     return TITLE_MAP[segment] || TITLE_MAP['bimbingan-approve'] || 'Approve Bimbingan';
   }, [pathname]);
 
-  useEffect(() => {
-    if (role && !['dosen', 'penguji', 'koordinator', 'kaprodi'].includes(role)) {
-      router.replace(`/dashboard/${role}`);
-      return;
-    }
-    loadData();
-  }, [role, router]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoadError(null);
     try {
       const res = await dosenAPI.getBimbinganList();
@@ -174,7 +167,15 @@ export default function BimbinganApprovePage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (role && !['dosen', 'penguji', 'koordinator', 'kaprodi'].includes(role)) {
+      router.replace(`/dashboard/${role}`);
+      return;
+    }
+    loadData();
+  }, [loadData, role, router]);
 
   const handleAction = async (targetIds, status) => {
     const ids = Array.isArray(targetIds) ? targetIds : [targetIds];
@@ -248,6 +249,9 @@ export default function BimbinganApprovePage() {
     return status === filter;
   });
 
+  const reviewable = filtered.filter((b) => isReviewableStatus(b.status))
+    .map((b) => ({ key: b.display_key, target: b.id }));
+  const bulk = useBulkReview(reviewable, dosenAPI.approveBimbingan, loadData);
   const waitingCount = displayList.filter((b) => isReviewableStatus(b.status)).length;
   const approvedCount = displayList.filter((b) => normalizeStatus(b.status) === 'approved').length;
 
@@ -306,7 +310,11 @@ export default function BimbinganApprovePage() {
                 size="sm"
                 variant={filter === f ? 'default' : 'outline'}
                 aria-pressed={filter === f}
-                onClick={() => setFilter(f)}
+                disabled={bulk.busy}
+                onClick={() => {
+                  if (filter !== f) bulk.clear();
+                  setFilter(f);
+                }}
               >
                 {FILTER_LABEL[f] || f}
               </Button>
@@ -314,6 +322,7 @@ export default function BimbinganApprovePage() {
           </div>
         </CardHeader>
         <CardContent>
+          <BulkReviewControls bulk={bulk} total={reviewable.length} label="sesi bimbingan" />
           {filtered.length === 0 ? (
             <EmptyState
               icon={MessageSquare}
@@ -324,6 +333,7 @@ export default function BimbinganApprovePage() {
             <Table stackOnMobile>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-12">Pilih</TableHead>
                   <TableHead>Mahasiswa / Kelompok</TableHead>
                   <TableHead className="w-[150px]">Sesi</TableHead>
                   <TableHead>Topik</TableHead>
@@ -337,6 +347,12 @@ export default function BimbinganApprovePage() {
                   const statusLabel = STATUS_LABEL[status] || STATUS_LABEL.waiting;
                   return (
                     <TableRow key={b.display_key}>
+                      <TableCell data-label="Pilih">
+                        {isReviewableStatus(status) && (
+                          <input type="checkbox" className="size-4" {...bulk.checkbox(b.display_key)}
+                            aria-label={`Pilih bimbingan ${b.display_name}, ${b.topik || b.id}`} />
+                        )}
+                      </TableCell>
                       <TableCell data-label="Mahasiswa" className="whitespace-normal break-words">
                         <button
                           type="button"
@@ -387,6 +403,7 @@ export default function BimbinganApprovePage() {
                                     size="icon-sm"
                                     variant="outline"
                                     aria-label={`Setujui bimbingan ${b.display_name || ''}`}
+                                    disabled={bulk.busy}
                                     onClick={() => handleAction(b.ids || [b.id], 'approved')}
                                     className="border-[hsl(var(--ctp-green)/0.4)] bg-[hsl(var(--ctp-green)/0.12)] text-[hsl(var(--ctp-green))] hover:bg-[hsl(var(--ctp-green)/0.20)]"
                                   >
@@ -403,6 +420,7 @@ export default function BimbinganApprovePage() {
                                     size="icon-sm"
                                     variant="outline"
                                     aria-label={`Tolak bimbingan ${b.display_name || ''}`}
+                                    disabled={bulk.busy}
                                     onClick={() => {
                                       setActionModal({ ids: b.ids || [b.id] });
                                       setCatatan('');
@@ -509,6 +527,7 @@ export default function BimbinganApprovePage() {
                   <Button
                     type="button"
                     variant="outline"
+                    disabled={bulk.busy}
                     onClick={() => {
                       setActionModal({ ids: detailRow.ids || [detailRow.id] });
                       setCatatan('');
@@ -520,6 +539,7 @@ export default function BimbinganApprovePage() {
                   </Button>
                   <Button
                     type="button"
+                    disabled={bulk.busy}
                     onClick={() => handleAction(detailRow.ids || [detailRow.id], 'approved')}
                   >
                     <CheckCircle2 className="h-4 w-4" />

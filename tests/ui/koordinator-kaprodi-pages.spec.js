@@ -373,6 +373,30 @@ test.describe('Task 14 — Koordinator & Kaprodi Pages Redesign', () => {
   test.setTimeout(60000);
   test.use({ navigationTimeout: 60000 });
 
+  test('proposal: approve only the selected pending proposal', async ({ page }) => {
+    await setupMockRole(page, 'koordinator');
+    const requests = [];
+    await page.route(/\/api\/koordinator\/proposal\/validate$/, async (route) => {
+      requests.push(route.request().postDataJSON());
+      await route.fulfill({ status: 200, json: { message: 'ok' } });
+    });
+
+    await page.goto('/dashboard/koordinator/validasi-proposal');
+    const proposals = page.getByRole('checkbox', { name: /Pilih proposal/ });
+    await expect(proposals).toHaveCount(1);
+    await proposals.check();
+    await page.getByRole('button', { name: 'Setujui terpilih' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Setujui 1 proposal?' });
+    await dialog.getByRole('button', { name: 'Setujui', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    expect(requests).toEqual([{
+      mahasiswa_id: mockProposals[0].id,
+      status: 'approved',
+      catatan: '',
+      enrollment_id: mockProposals[0].enrollment_id || null,
+    }]);
+  });
+
   test('Koordinator dashboard: metric strip without deltas and Contoh data caption on static chart', async ({ page }) => {
     await setupMockRole(page, 'koordinator');
     await page.goto('/dashboard/koordinator');

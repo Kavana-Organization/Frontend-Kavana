@@ -24,7 +24,12 @@ import { MENU_CONFIG, TITLE_MAP, ROLE_LABEL, ROLE_DASHBOARD_ROUTE } from '@/lib/
 import { getMenuHref, getMenuLabel, KAPRODI_KOORDINATOR_MENU_IDS } from '@/lib/menu-groups';
 import { formatAcademicDate } from '@/lib/status-tone';
 import { API_BASE_URL, getToken, invalidateApiCache, notificationAPI } from '@/lib/api';
-import { subscribeRealtimeUpdates, subscribeServerRealtimeUpdates, payloadTouchesPrefixes } from '@/lib/realtime';
+import {
+  subscribeRealtimeUpdates,
+  subscribeServerRealtimeUpdates,
+  payloadTouchesPrefixes,
+  REVIEW_QUEUE_REFRESH_EVENT,
+} from '@/lib/realtime';
 import { removeAcademicTitles } from '@/lib/validators';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -453,7 +458,12 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
       if (prefixes) {
         invalidateApiCache(prefixes, { broadcast: false });
       }
-      setRefreshVersion((prev) => prev + 1);
+      // Review pages reload in place so realtime updates preserve the active batch.
+      if (/\/(validasi-proposal|bimbingan-approve)\/?$/.test(window.location.pathname)) {
+        window.dispatchEvent(new Event(REVIEW_QUEUE_REFRESH_EVENT));
+      } else {
+        setRefreshVersion((prev) => prev + 1);
+      }
 
       if (!prefixes || payloadTouchesPrefixes(payload, NOTIFICATION_PREFIXES)) {
         loadNotificationStats({ silent: true });

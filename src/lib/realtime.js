@@ -12,6 +12,7 @@
 // =============================================================================
 
 const REALTIME_EVENT = 'kavana:realtime-update';
+export const REVIEW_QUEUE_REFRESH_EVENT = 'kavana:review-queue-refresh';
 const REALTIME_CHANNEL = 'kavana-realtime';
 
 function canUseDom() {

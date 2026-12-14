@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { CheckCircle2, ClipboardCheck, ExternalLink, XCircle } from 'lucide-react';
 import { toast } from '@/lib/alert';
@@ -23,6 +23,7 @@ import { LoadingState } from '@/components/shared/loading-state';
 import { EmptyState } from '@/components/shared/empty-state';
 import { ScopeBadge, pesanKosongLingkup, useLingkup } from '@/components/shared/scope-badge';
 import { DashboardDialog } from '@/components/shared/dashboard-dialog';
+import { BulkReviewControls, useBulkReview } from '@/components/shared/bulk-review';
 import { useAuthStore } from '@/store/auth-store';
 import { koordinatorAPI } from '@/lib/api';
 import { TITLE_MAP } from '@/lib/constants';
@@ -63,15 +64,7 @@ export default function ValidasiProposalPage() {
     return TITLE_MAP[segment] || TITLE_MAP['validasi-proposal'] || 'Validasi Proposal';
   }, [pathname]);
 
-  useEffect(() => {
-    if (role && !['koordinator', 'kaprodi'].includes(role)) {
-      router.replace(`/dashboard/${role}`);
-      return;
-    }
-    loadData();
-  }, [role, router]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const res = await koordinatorAPI.getPendingProposals();
       if (res.ok) setList(Array.isArray(res.data) ? res.data : []);
@@ -80,7 +73,15 @@ export default function ValidasiProposalPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (role && !['koordinator', 'kaprodi'].includes(role)) {
+      router.replace(`/dashboard/${role}`);
+      return;
+    }
+    loadData();
+  }, [loadData, role, router]);
 
   const openActionModal = (proposalId, status, enrollmentId) => {
     setActionModal(proposalId);
@@ -106,6 +107,11 @@ export default function ValidasiProposalPage() {
   };
 
   const filtered = list.filter((p) => filter === 'all' || getProposalStatus(p) === filter);
+  const proposalKey = (p) => JSON.stringify([p.id, p.enrollment_id || null]);
+  const reviewable = filtered.filter((p) => getProposalStatus(p) === 'pending')
+    .map((p) => ({ key: proposalKey(p), target: p }));
+  const bulk = useBulkReview(reviewable, (p, status, note) =>
+    koordinatorAPI.validateProposal(p.id, status, note, p.enrollment_id), loadData);
   const pendingCount = list.filter((p) => getProposalStatus(p) === 'pending').length;
   const approvedCount = list.filter((p) => getProposalStatus(p) === 'approved').length;
 
@@ -158,7 +164,11 @@ export default function ValidasiProposalPage() {
                 size="sm"
                 variant={filter === f.id ? 'default' : 'outline'}
                 aria-pressed={filter === f.id}
-                onClick={() => setFilter(f.id)}
+                disabled={bulk.busy}
+                onClick={() => {
+                  if (filter !== f.id) bulk.clear();
+                  setFilter(f.id);
+                }}
               >
                 {f.label}
               </Button>
@@ -166,6 +176,7 @@ export default function ValidasiProposalPage() {
           </div>
         </CardHeader>
         <CardContent>
+          <BulkReviewControls bulk={bulk} total={reviewable.length} label="proposal" />
           {filtered.length === 0 ? (
             <EmptyState
               icon={ClipboardCheck}
@@ -179,6 +190,7 @@ export default function ValidasiProposalPage() {
             <Table stackOnMobile>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-12">Pilih</TableHead>
                   <TableHead>Mahasiswa / Kelompok</TableHead>
                   <TableHead>Judul Proposal</TableHead>
                   <TableHead className="w-[150px]">Track</TableHead>
@@ -196,7 +208,13 @@ export default function ValidasiProposalPage() {
                     : null;
 
                   return (
-                    <TableRow key={p.id}>
+                    <TableRow key={proposalKey(p)}>
+                      <TableCell data-label="Pilih">
+                        {status === 'pending' && (
+                          <input type="checkbox" className="size-4" {...bulk.checkbox(proposalKey(p))}
+                            aria-label={`Pilih proposal ${p.judul_proyek || p.judul || p.nama || p.id}`} />
+                        )}
+                      </TableCell>
                       <TableCell data-label="Mahasiswa / Kelompok" className="whitespace-normal break-words">
                         <div className="font-medium text-[var(--text-strong)]">
                           {p.kelompok_nama || p.nama || p.mahasiswa_nama || '-'}
@@ -239,7 +257,7 @@ export default function ValidasiProposalPage() {
                             type="button"
                             size="sm"
                             variant="outline"
-                            disabled={status === 'approved'}
+                            disabled={bulk.busy || status === 'approved'}
                             onClick={() => openActionModal(p.id, 'approved', p.enrollment_id)}
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
@@ -249,7 +267,7 @@ export default function ValidasiProposalPage() {
                             type="button"
                             size="sm"
                             variant="outline"
-                            disabled={status === 'rejected'}
+                            disabled={bulk.busy || status === 'rejected'}
                             onClick={() => openActionModal(p.id, 'rejected', p.enrollment_id)}
                           >
                             <XCircle className="h-3.5 w-3.5" />

@@ -384,6 +384,32 @@ test.describe('Task 13 — Dosen & Penguji Pages Redesign', () => {
     await expect(page.locator('body')).not.toContainText(/Theme: Catppuccin Mocha/i);
   });
 
+  test('bimbingan: reject all pending sessions and report partial failure', async ({ page }) => {
+    await setupMockRole(page, 'dosen');
+    const requests = [];
+    await page.route(/\/api\/dosen\/bimbingan\/\d+\/status$/, async (route) => {
+      const id = new URL(route.request().url()).pathname.split('/').at(-2);
+      requests.push([id, route.request().postDataJSON()]);
+      await route.fulfill({ status: id === '201' ? 409 : 200, json: { message: 'Status berubah' } });
+    });
+
+    await page.goto('/dashboard/dosen/bimbingan-approve');
+    await expect(page.getByRole('checkbox', { name: /Pilih bimbingan/ })).toHaveCount(2);
+    await page.getByRole('button', { name: /Pilih semua hasil filter/ }).click();
+    await page.getByRole('button', { name: 'Tolak terpilih' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Tolak 2 sesi bimbingan?' });
+    await expect(dialog.getByRole('button', { name: 'Tolak', exact: true })).toBeDisabled();
+    await dialog.getByRole('textbox', { name: 'Alasan penolakan' }).fill('Lengkapi catatan sesi');
+    await dialog.getByRole('button', { name: 'Tolak', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    expect(requests).toEqual([
+      ['201', { status: 'rejected', catatan: 'Lengkapi catatan sesi' }],
+      ['202', { status: 'rejected', catatan: 'Lengkapi catatan sesi' }],
+    ]);
+    await expect(page.getByRole('checkbox', { name: /Pilih bimbingan Muhammad/ })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: /Pilih bimbingan Aulia/ })).not.toBeChecked();
+  });
+
   test('bimbingan-approve: dense Table stackOnMobile, Sheet drawer, aria-label icon buttons, Field rejection, and QR block', async ({ page }, testInfo) => {
     await setupMockRole(page, 'dosen');
     await page.goto('/dashboard/dosen/bimbingan-approve');
@@ -391,7 +417,7 @@ test.describe('Task 13 — Dosen & Penguji Pages Redesign', () => {
     const table = page.locator('table');
     await expect(table).toBeVisible();
     await expect(table).toHaveClass(/table-stack/);
-    await expect(table.locator('tbody tr').first().locator('td').first()).toHaveAttribute('data-label', 'Mahasiswa');
+    await expect(table.locator('tbody tr').first().locator('td[data-label="Mahasiswa"]')).toBeVisible();
     await expect(table.locator('[data-slot="status-badge"]').first()).toBeVisible();
 
     // Icon-only controls have aria-label
