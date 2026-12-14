@@ -164,6 +164,45 @@ test.describe('Shell, Topbar, Guard State, and WhatsApp (§4.4, §5.1, Ruling 1)
     await expect(dropdown).not.toHaveClass(/backdrop-blur/);
   });
 
+  test('notification bell and per-option badges use real unread items only', async ({ page }) => {
+    await setupMockDashboard(page, { notificationStats: { track: 64 } });
+    let rows = Array.from({ length: 9 }, (_, index) => ({
+      id: String(index + 1),
+      title: `Notifikasi nyata ${index + 1}`,
+      action_key: index < 8 ? 'upload-proposal' : 'kelompok',
+    }));
+    await page.route(/\/api\/notifications(?:\?.*|\/read-all)$/, async (route) => {
+      if (route.request().method() === 'PATCH') {
+        rows = [];
+        return route.fulfill({ json: { updated: 9 } });
+      }
+      const offset = Number(new URL(route.request().url()).searchParams.get('offset')) || 0;
+      await route.fulfill({ json: {
+        data: rows.slice(offset, offset + 8),
+        unread_count: rows.length,
+        unread_by_action: rows.length ? { 'upload-proposal': 8, kelompok: 1 } : {},
+      } });
+    });
+    await page.goto('/dashboard/mahasiswa');
+    const bell = page.getByRole('button', { name: 'Notifications', exact: true });
+    await expect(bell).toHaveText('9');
+    await expect(page.getByTestId('sidebar-notification-proposal').first()).toHaveText('8');
+    await expect(page.getByTestId('sidebar-notification-kelompok').first()).toHaveText('1');
+    await expect(page.getByTestId('sidebar-notification-track')).toHaveCount(0);
+    await expect(page.locator('[data-testid^="sidebar-group-badge-"]')).toHaveCount(0);
+    await bell.click();
+    await expect(page.getByText('9 belum dibaca', { exact: true })).toBeVisible();
+    await page.getByRole('menuitem', { name: 'Notifikasi berikutnya' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Notifikasi nyata 9' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Notifikasi nyata 1', exact: true })).toHaveCount(0);
+    await page.getByRole('menuitem', { name: 'Tandai semua dibaca' }).click();
+    await expect(page.getByText('Tidak ada notifikasi baru.')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(bell).toHaveText('');
+    await expect(page.getByTestId('sidebar-notification-proposal')).toHaveCount(0);
+    await expect(page.getByTestId('sidebar-notification-kelompok')).toHaveCount(0);
+  });
+
   test('5. Page content container uses max-w-[1280px]', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await setupMockDashboard(page);

@@ -6,6 +6,16 @@ import { Collapsible, Popover } from 'radix-ui';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
+export function SidebarNotificationBadge({ count, menuId, className }) {
+  if (!count) return null;
+  return (
+    <span data-testid={`sidebar-notification-${menuId}`} aria-label={`${count} notifikasi belum dibaca`}
+      className={cn('inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--ctp-red))] px-1 text-[10px] font-bold leading-none text-white', className)}>
+      {count > 99 ? '99+' : count}
+    </span>
+  );
+}
+
 /**
  * SidebarGroup component implementing PRD v1.2 §6.2 (NAV-2, NAV-3, NAV-4) & §6.7 (A11Y-2, A11Y-5):
  * - Collapsible accordion in expanded mode with 1 px left guide line and active child indicator on parent group.
@@ -17,7 +27,7 @@ export function SidebarGroup({
   onToggle,
   collapsed = false,
   activeHref = '',
-  badgeCount = 0,
+  notificationStats = {},
   onItemClick,
   onNavigate,
 }) {
@@ -92,14 +102,6 @@ export function SidebarGroup({
                   className="absolute bottom-1 right-1 h-1.5 w-1.5 rounded-full bg-[var(--accent)]"
                 />
               )}
-              {badgeCount > 0 && (
-                <span
-                  data-testid={`sidebar-group-badge-${group.id}`}
-                  className="absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[hsl(var(--ctp-red))] px-1 text-[10px] font-bold leading-none text-white"
-                >
-                  {badgeCount > 99 ? '99+' : badgeCount}
-                </span>
-              )}
             </button>
           </Popover.Trigger>
           {/* Keyboard focus tooltip when flyout is closed (A11Y-5) */}
@@ -132,11 +134,6 @@ export function SidebarGroup({
             >
               <div className="flex items-center justify-between px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 <span className="truncate">{group.label}</span>
-                {badgeCount > 0 && (
-                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[hsl(var(--ctp-red))] px-1 text-[10px] font-bold leading-none text-white">
-                    {badgeCount > 99 ? '99+' : badgeCount}
-                  </span>
-                )}
               </div>
               <div className="my-1.5 h-px bg-[var(--line)]" />
               <div className="space-y-0.5">
@@ -172,7 +169,8 @@ export function SidebarGroup({
                           strokeWidth={1.75}
                         />
                       )}
-                      <span className="truncate">{item.label}</span>
+                      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                      <SidebarNotificationBadge count={notificationStats[item.href]} menuId={item.id} />
                     </Link>
                   );
                 })}
@@ -220,14 +218,6 @@ export function SidebarGroup({
             <span className="truncate">{group.label}</span>
           </span>
           <div className="ml-2 flex shrink-0 items-center gap-1.5">
-            {badgeCount > 0 && (
-              <span
-                data-testid={`sidebar-group-badge-${group.id}`}
-                className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[hsl(var(--ctp-red))] px-1 text-[10px] font-bold leading-none text-white"
-              >
-                {badgeCount > 99 ? '99+' : badgeCount}
-              </span>
-            )}
             <ChevronDown
               className={cn(
                 'h-3.5 w-3.5 transition-transform duration-150',
@@ -275,6 +265,7 @@ export function SidebarGroup({
                   />
                 )}
                 <span className="truncate flex-1 text-left">{item.label}</span>
+                <SidebarNotificationBadge count={notificationStats[item.href]} menuId={item.id} />
               </Link>
             );
           })}

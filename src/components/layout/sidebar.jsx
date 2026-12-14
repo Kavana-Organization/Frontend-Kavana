@@ -14,7 +14,7 @@ import { removeAcademicTitles } from '@/lib/validators';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { SidebarGroup } from '@/components/layout/sidebar-group';
+import { SidebarGroup, SidebarNotificationBadge } from '@/components/layout/sidebar-group';
 
 const ROLE_BADGE_STYLE = {
   mahasiswa: 'border-[hsl(var(--ctp-blue)/0.25)] bg-[hsl(var(--ctp-blue)/0.12)] text-blue-800 dark:text-blue-200',
@@ -214,13 +214,7 @@ function RoleMenuSection({
 
   const { openIds, onToggle: onToggleGroup } = useSidebarGroups(role, groups, activeHref);
 
-  const hitungBadge = (group) => {
-    if (!group.pendingKeys || !notificationStats) return 0;
-    return group.pendingKeys.reduce(
-      (sum, key) => sum + (Number(notificationStats[key]) || 0),
-      0
-    );
-  };
+  const counts = role === activeRole ? notificationStats : {};
 
   // Klik menu milik peran lain: peran aktif diganti lebih dulu, lalu navigasi
   // diarahkan ke halaman tujuan. Tanpa ini, halaman tujuan bisa langsung
@@ -263,13 +257,14 @@ function RoleMenuSection({
                         aria-label={item.label}
                         onClick={(event) => handleItemClick(event, item)}
                         className={cn(
-                          'ctp-focus grid h-10 w-10 place-items-center rounded-lg transition-colors',
+                          'ctp-focus relative grid h-10 w-10 place-items-center rounded-lg transition-colors',
                           isActive
                             ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
                             : 'text-[var(--text-muted)] hover:bg-[var(--surface-sunken)] hover:text-[var(--text-strong)]'
                         )}
                       >
                         {Icon && <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} />}
+                        <SidebarNotificationBadge count={counts[item.href]} menuId={item.id} className="absolute -right-1 -top-1" />
                       </Link>
                     </TooltipTrigger>
                     <TooltipContent
@@ -309,6 +304,7 @@ function RoleMenuSection({
                   />
                 )}
                 <span className="truncate flex-1">{item.label}</span>
+                <SidebarNotificationBadge count={counts[item.href]} menuId={item.id} />
               </Link>
             );
           })}
@@ -329,7 +325,7 @@ function RoleMenuSection({
               onToggle={onToggleGroup}
               collapsed={collapsed}
               activeHref={activeHref}
-              badgeCount={hitungBadge(group)}
+              notificationStats={counts}
               onItemClick={() => onItemClick?.()}
               onNavigate={handleItemClick}
             />
@@ -526,14 +522,6 @@ export function SidebarContent({
 
     e.preventDefault();
     elements[nextIndex]?.focus();
-  };
-
-  const getGroupBadgeCount = (group) => {
-    if (!group.pendingKeys || !notificationStats) return 0;
-    return group.pendingKeys.reduce(
-      (sum, key) => sum + (Number(notificationStats[key]) || 0),
-      0
-    );
   };
 
   return (

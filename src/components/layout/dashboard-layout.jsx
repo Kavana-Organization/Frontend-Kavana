@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState, useSyncExternalStore, useEffect } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Bell,
@@ -113,6 +113,7 @@ function useFormattedDate() {
 
 const LIVE_REFRESH_DEBOUNCE = 250;
 const NOTIFICATION_PREFIXES = ['/api/notifications'];
+const NOTIFICATION_PAGE_SIZE = 8;
 
 function useIsHydrated() {
   return useSyncExternalStore(
@@ -173,8 +174,9 @@ const NOTIFICATION_ROUTE_OVERRIDES = {
 
 function getNotificationHref(role, menuId) {
   const rolePrefix = ROLE_DASHBOARD_ROUTE[role];
-  if (!rolePrefix) return null;
+  if (!rolePrefix || !menuId) return null;
   const resolvedMenuId = NOTIFICATION_ROUTE_OVERRIDES[role]?.[menuId] || menuId;
+  if (!(MENU_CONFIG[role] || []).some((item) => item.id === resolvedMenuId)) return null;
   if (resolvedMenuId === 'profile') return '/dashboard/profile';
   if (resolvedMenuId === 'settings') return '/dashboard/settings';
   return `${rolePrefix}/${resolvedMenuId}`;
@@ -244,10 +246,15 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
   const { isFull, toggle: toggleFullscreen } = useFullscreen();
   const todayDate = useFormattedDate();
   const isHydrated = useIsHydrated();
-  const [notificationStats, setNotificationStats] = useState({});
-  const [notifications, setNotifications] = useState([]);
+  const notificationOwner = JSON.stringify([currentRole, user?.id]);
+  const [inbox, setInbox] = useState(null);
   const [isNotificationLoading, setIsNotificationLoading] = useState(false);
   const [notificationError, setNotificationError] = useState('');
+  const notificationRequest = useRef(0);
+  const activeInbox = inbox?.owner === notificationOwner ? inbox : null;
+  const notifications = activeInbox?.rows ?? [];
+  const totalNotifications = activeInbox?.total ?? 0;
+  const notificationOffset = activeInbox?.offset ?? 0;
   const [refreshVersion, setRefreshVersion] = useState(0);
 
   // Pemilih peran dikendalikan manual supaya menutup segera setelah item
@@ -404,49 +411,66 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
     return TITLE_MAP[lastSegment] || 'Dashboard';
   }, [pathname, currentRole]);
 
-  const loadNotificationStats = useCallback(
-    async ({ silent = false } = {}) => {
+  const loadNotifications = useCallback(
+    async ({ silent = false, offset = 0 } = {}) => {
       if (!currentRole) return;
+      const requestId = ++notificationRequest.current;
       if (!silent) setIsNotificationLoading(true);
       setNotificationError('');
 
-      const result = await notificationAPI.getStats();
-      const listResult = await notificationAPI.getAll?.({ limit: 8, unread: true });
+      const params = { limit: NOTIFICATION_PAGE_SIZE, unread: true };
+      let result = await notificationAPI.getAll({ ...params, offset });
+      if (requestId !== notificationRequest.current) return;
+      if (result.ok && offset > 0 && Number(result.data?.unread_count) <= offset) {
+        offset = 0;
+        result = await notificationAPI.getAll(params);
+      }
+      if (requestId !== notificationRequest.current) return;
 
-      if (result.ok && result.data && typeof result.data === 'object') {
-        setNotificationStats(result.data);
+      if (result.ok) {
+        const rows = Array.isArray(result.data?.data) ? result.data.data : [];
+        const byMenu = {};
+        for (const [key, count] of Object.entries(result.data?.unread_by_action ?? {})) {
+          const href = getNotificationHref(currentRole, key);
+          if (href) byMenu[href] = (byMenu[href] || 0) + (Number(count) || 0);
+        }
+        setInbox({
+          owner: notificationOwner,
+          rows,
+          byMenu,
+          total: Number(result.data?.unread_count) || 0,
+          offset,
+        });
       } else if (!silent) {
-        setNotificationError(result.error || 'Gagal memuat notifikasi');
+        setNotificationError(result.error || 'Gagal memuat notifikasi.');
       }
-      if (listResult?.ok) {
-        const rows = Array.isArray(listResult.data?.data) ? listResult.data.data : [];
-        setNotifications(rows);
-      }
-
-      if (!silent) setIsNotificationLoading(false);
+      setIsNotificationLoading(false);
     },
-    [currentRole]
+    [currentRole, notificationOwner]
   );
 
   useEffect(() => {
     if (!currentRole) return;
     const timer = window.setTimeout(() => {
-      loadNotificationStats();
+      loadNotifications();
     }, 0);
 
     return () => window.clearTimeout(timer);
-  }, [currentRole, loadNotificationStats]);
+  }, [currentRole, loadNotifications]);
 
   useEffect(() => {
     if (!currentRole) return;
 
     let pendingPayload = null;
     let lastRefreshAt = 0;
+    let refreshTimer;
 
     const applyRefresh = (payload) => {
       const now = Date.now();
       if (now - lastRefreshAt < LIVE_REFRESH_DEBOUNCE) {
         pendingPayload = payload;
+        window.clearTimeout(refreshTimer);
+        refreshTimer = window.setTimeout(flushPending, LIVE_REFRESH_DEBOUNCE);
         return;
       }
       lastRefreshAt = now;
@@ -458,15 +482,16 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
       if (prefixes) {
         invalidateApiCache(prefixes, { broadcast: false });
       }
+      if (!prefixes || payloadTouchesPrefixes(payload, NOTIFICATION_PREFIXES)) {
+        loadNotifications({ silent: true });
+      }
+      if (prefixes?.every((prefix) => prefix.includes('/api/notifications'))) return;
+
       // Review pages reload in place so realtime updates preserve the active batch.
       if (/\/(validasi-proposal|bimbingan-approve|luaran-approve|laporan-approve|revisi-approve)\/?$/.test(window.location.pathname)) {
         window.dispatchEvent(new Event(REVIEW_QUEUE_REFRESH_EVENT));
       } else {
         setRefreshVersion((prev) => prev + 1);
-      }
-
-      if (!prefixes || payloadTouchesPrefixes(payload, NOTIFICATION_PREFIXES)) {
-        loadNotificationStats({ silent: true });
       }
     };
 
@@ -501,43 +526,20 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
     document.addEventListener('visibilitychange', flushPending);
 
     return () => {
+      window.clearTimeout(refreshTimer);
       unsubscribe();
       unsubscribeServer();
       window.removeEventListener('focus', flushPending);
       document.removeEventListener('visibilitychange', flushPending);
     };
-  }, [currentRole, loadNotificationStats]);
+  }, [currentRole, loadNotifications]);
 
-  const notificationItems = useMemo(() => {
-    const detailedItems = notifications.map((item) => ({
-      key: `notification:${item.id}`,
-      id: item.id,
-      count: 1,
-      label: item.title || NOTIFICATION_LABELS[item.action_key] || formatNotificationKey(item.type || 'notifikasi'),
-      description: item.message || '',
-      href: item.action_url || getNotificationHref(currentRole, item.action_key),
-      isPersistent: true,
-    }));
-
-    const persistentActionKeys = new Set(notifications.map((item) => item.action_key).filter(Boolean));
-    const statsItems = Object.entries(notificationStats)
-      .map(([key, value]) => ({
-        key,
-        count: Number(value) || 0,
-        label: NOTIFICATION_LABELS[key] || formatNotificationKey(key),
-        href: getNotificationHref(currentRole, key),
-      }))
-      .filter((item) => !persistentActionKeys.has(item.key))
-      .filter((item) => item.count > 0)
-      .sort((a, b) => b.count - a.count);
-
-    return [...detailedItems, ...statsItems];
-  }, [notificationStats, notifications, currentRole]);
-
-  const totalNotifications = useMemo(
-    () => notificationItems.reduce((sum, item) => sum + item.count, 0),
-    [notificationItems]
-  );
+  const notificationItems = notifications.map((item) => ({
+    id: item.id,
+    label: item.title || NOTIFICATION_LABELS[item.action_key] || formatNotificationKey(item.type || 'notifikasi'),
+    description: item.message,
+    href: item.action_url || getNotificationHref(currentRole, item.action_key),
+  }));
 
   const handleLogout = async () => {
     await logout();
@@ -545,18 +547,24 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
   };
 
   const handleNotificationClick = async (item) => {
-    if (item.isPersistent && item.id) {
-      await notificationAPI.markRead?.(item.id);
-      setNotifications((prev) => prev.filter((notification) => notification.id !== item.id));
-      loadNotificationStats({ silent: true });
+    if (item.id) {
+      const result = await notificationAPI.markRead(item.id);
+      if (!result.ok) {
+        setNotificationError(result.error || 'Gagal menandai notifikasi sebagai dibaca.');
+        return;
+      }
+      void loadNotifications({ silent: true });
     }
     if (item.href) router.push(item.href);
   };
 
   const handleMarkAllNotificationsRead = async () => {
-    await notificationAPI.markAllRead?.();
-    setNotifications([]);
-    loadNotificationStats({ silent: true });
+    const result = await notificationAPI.markAllRead();
+    if (!result.ok) {
+      setNotificationError(result.error || 'Gagal menandai semua notifikasi sebagai dibaca.');
+      return;
+    }
+    await loadNotifications();
   };
 
   const displayedTheme = isHydrated ? theme : 'light';
@@ -574,7 +582,7 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
             roles={availableRoles}
             primaryRole={primaryRole}
             onSwitchRole={handleRoleSwitch}
-            notificationStats={notificationStats}
+            notificationStats={activeInbox?.byMenu}
           />
 
           {/* Main Content */}
@@ -589,7 +597,7 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
                     roles={availableRoles}
                     primaryRole={primaryRole}
                     onSwitchRole={handleRoleSwitch}
-                    notificationStats={notificationStats}
+                    notificationStats={activeInbox?.byMenu}
                   />
                 </div>
                 <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
@@ -679,7 +687,7 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
                 )}
 
                 {/* Notifications */}
-                <DropdownMenu>
+                <DropdownMenu onOpenChange={(open) => { if (open) void loadNotifications(); }}>
                   <DropdownMenuTrigger asChild>
                     <Button
                       variant="ghost"
@@ -701,7 +709,7 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
                   >
                     <DropdownMenuLabel className="flex items-center justify-between px-3 py-2">
                       <span className="text-sm font-semibold text-[var(--text-strong)]">Notifikasi</span>
-                      <span className="text-xs text-[var(--text-muted)]">{totalNotifications} belum selesai</span>
+                      <span className="text-xs text-[var(--text-muted)]">{totalNotifications} belum dibaca</span>
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator className="bg-[var(--line)]" />
 
@@ -709,13 +717,13 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
                       <div role="status" aria-live="polite" className="px-3 py-4 text-sm text-[var(--text-muted)]">Memuat notifikasi...</div>
                     ) : null}
 
-                    {!isNotificationLoading && notificationItems.length === 0 ? (
+                    {!isNotificationLoading && !notificationError && notificationItems.length === 0 ? (
                       <div className="px-3 py-4 text-sm text-[var(--text-muted)]">Tidak ada notifikasi baru.</div>
                     ) : null}
 
                     {!isNotificationLoading && notificationItems.map((item) => (
                       <DropdownMenuItem
-                        key={item.key}
+                        key={item.id}
                         className="cursor-pointer rounded-lg px-3 py-2 text-sm text-[var(--text-strong)] focus:bg-[hsl(var(--ctp-surface0)/0.50)]"
                         onClick={() => handleNotificationClick(item)}
                       >
@@ -725,9 +733,6 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
                             {item.description ? (
                               <span className="mt-0.5 block line-clamp-2 text-xs text-[var(--text-muted)]">{item.description}</span>
                             ) : null}
-                          </span>
-                          <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-[hsl(var(--ctp-red)/0.15)] px-1.5 text-xs font-semibold text-[hsl(var(--ctp-red))]">
-                            {item.count}
                           </span>
                         </div>
                       </DropdownMenuItem>
@@ -743,14 +748,30 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
                     <DropdownMenuSeparator className="bg-[var(--line)]" />
                     <DropdownMenuItem
                       className="cursor-pointer rounded-lg px-3 py-2 text-sm text-[var(--text-muted)] focus:bg-[hsl(var(--ctp-surface0)/0.50)]"
-                      onClick={() => loadNotificationStats()}
+                      onSelect={(event) => { event.preventDefault(); void loadNotifications(); }}
                     >
                       Muat ulang notifikasi
                     </DropdownMenuItem>
-                    {notifications.length > 0 ? (
+                    {notificationOffset > 0 && (
+                      <DropdownMenuItem onSelect={(event) => {
+                        event.preventDefault();
+                        void loadNotifications({ offset: Math.max(0, notificationOffset - NOTIFICATION_PAGE_SIZE) });
+                      }} disabled={isNotificationLoading}>
+                        Notifikasi sebelumnya
+                      </DropdownMenuItem>
+                    )}
+                    {notificationOffset + NOTIFICATION_PAGE_SIZE < totalNotifications && (
+                      <DropdownMenuItem onSelect={(event) => {
+                        event.preventDefault();
+                        void loadNotifications({ offset: notificationOffset + NOTIFICATION_PAGE_SIZE });
+                      }} disabled={isNotificationLoading}>
+                        Notifikasi berikutnya
+                      </DropdownMenuItem>
+                    )}
+                    {totalNotifications > 0 ? (
                       <DropdownMenuItem
                         className="cursor-pointer rounded-lg px-3 py-2 text-sm text-[var(--text-muted)] focus:bg-[hsl(var(--ctp-surface0)/0.50)]"
-                        onClick={handleMarkAllNotificationsRead}
+                        onSelect={(event) => { event.preventDefault(); void handleMarkAllNotificationsRead(); }}
                       >
                         Tandai semua dibaca
                       </DropdownMenuItem>
