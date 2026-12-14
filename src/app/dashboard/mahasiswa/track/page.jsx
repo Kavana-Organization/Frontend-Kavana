@@ -177,7 +177,7 @@ export default function TrackPage() {
           setPartnerNpm('');
         } else if (track?.type === 'proyek' && !res.data?.matched) {
           if (res.data?.undangan_error) toast.warning(res.data.undangan_error.message);
-          router.push('/dashboard/mahasiswa/kelompok');
+          router.push(`/dashboard/mahasiswa/kelompok?enrollment_id=${encodeURIComponent(res.data.enrollment_id)}`);
         } else {
           router.push('/dashboard/mahasiswa');
         }
@@ -389,7 +389,7 @@ export default function TrackPage() {
                     </CardTitle>
                     <CardDescription className="text-[var(--text-muted)]">
                       {track?.type === 'proyek'
-                        ? 'Proyek dikerjakan 2 orang per kelompok. Anda dapat mencantumkan NPM partner sekarang atau bergabung kemudian.'
+                        ? 'Untuk proyek, pilih partner sekarang atau lanjut ke halaman kelompok untuk membuat kelompok, mengajukan gabung, atau lanjut sendiri.'
                         : 'Internship dilakukan secara individual di perusahaan mitra.'}
                     </CardDescription>
                   </CardHeader>

@@ -1,5 +1,15 @@
 # Plan: Undangan Kelompok (Partner NPM tanpa pilih track)
 
+## Pembaruan setelah implementasi ketua dan kunci kelompok
+
+- Jalankan migrasi backend `034_kelompok_ketua_dan_permohonan.sql` setelah 033 sebelum menjalankan backend baru. Kelompok lama mulai dalam keadaan terkunci. Bila data lama tidak menyimpan pembuat, migrasi memilih anggota aktif paling awal sebagai ketua.
+- Ketua dapat mengunci atau membuka kelompok satu anggota. Undangan NPM tetap bisa dikirim saat terkunci. Kelompok terbuka muncul bagi mahasiswa tanpa kelompok pada track dan periode yang sama.
+- `POST /api/mahasiswa/kelompok/permohonan` membuat permohonan gabung yang menunggu keputusan ketua. Endpoint `/kelompok/join` juga membuat permohonan setelah backend diperbarui. Tombol konfirmasi penerimaan atau penolakan memakai endpoint undangan yang ada.
+- Proyek tanpa partner dapat memilih **Lanjut sendiri** untuk membuat kelompok satu anggota yang terkunci. Proposal proyek memerlukan kelompok. Internship tetap individual.
+- Ketua dapat mengeluarkan anggota. Keluar atau dikeluarkan mempertahankan enrollment proyek. Jika ketua keluar, anggota yang tersisa menjadi ketua. Pengajuan proposal membatasi perubahan keanggotaan, dan aturan aktivitas akademik yang mengikat kelompok tetap berlaku.
+
+Bagian berikut menyimpan rancangan undangan sebelumnya.
+
 Status: **draf, menunggu ACC** · Disusun 8 Des 2026 · Belum ada kode yang diubah.
 
 Tujuan: mahasiswa A cukup memasukkan NPM partner (B). B **tidak perlu memilih

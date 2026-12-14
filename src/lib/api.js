@@ -371,7 +371,7 @@ export const mahasiswaAPI = {
         }),
 
     joinKelompok: (kelompok_id, enrollment_id) =>
-        apiRequest('/api/mahasiswa/kelompok/join', {
+        apiRequest('/api/mahasiswa/kelompok/permohonan', {
             method: 'POST',
             body: JSON.stringify({ kelompok_id, enrollment_id }),
         }).then((result) => {
@@ -379,6 +379,9 @@ export const mahasiswaAPI = {
             return result;
         }),
 
+    lanjutSendiri: (enrollment_id) => ubahUndangan('', 'POST', { sendiri: true, enrollment_id }),
+    aturKunciKelompok: (terkunci, enrollment_id) => ubahUndangan('/kunci', 'PATCH', { terkunci, enrollment_id }),
+    keluarkanAnggotaKelompok: (id, enrollment_id) => ubahUndangan(`/anggota/${encodeURIComponent(id)}`, 'DELETE', { enrollment_id }),
     getMyKelompok: (enrollmentId) => apiRequest(
         '/api/mahasiswa/kelompok' + (enrollmentId ? `?enrollment_id=${encodeURIComponent(enrollmentId)}` : ''),
         { skipCache: true },

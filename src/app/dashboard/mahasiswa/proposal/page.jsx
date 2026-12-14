@@ -316,6 +316,17 @@ export default function ProposalPage() {
 
   const selectedEnrollment = enrollments.find((e) => e.id === selectedEnrollmentId);
 
+  if (isProyek && selectedEnrollment && !selectedEnrollment.kelompok_id && !selectedEnrollment.judul_proyek) {
+    return (
+      <EmptyState
+        icon={Layers}
+        title="Pilih kelompok proyek terlebih dahulu"
+        description="Buat kelompok, ajukan gabung, atau pilih Lanjut sendiri sebelum mengajukan proposal."
+        action={<Button onClick={() => router.push(`/dashboard/mahasiswa/kelompok?enrollment_id=${encodeURIComponent(selectedEnrollment.id)}`)}>Buka Kelompok Proyek</Button>}
+      />
+    );
+  }
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}

@@ -28,7 +28,7 @@ test('A mengundang B dan B menerima tanpa memilih track', async ({ page, context
       };
       if (method === 'OPTIONS') return route.fulfill({ status: 204, headers });
       const accepted = invite?.status === 'accepted';
-      const enrollments = actor.id === a.id || accepted ? [projectEnrollment] : [];
+      const enrollments = actor.id === a.id || accepted ? [{ ...projectEnrollment, kelompok_id: accepted ? 'kel-1' : null }] : [];
       const masuk = actor.id === b.id && invite ? [invite] : [];
       const keluar = actor.id === a.id && invite ? [invite] : [];
       let data = {};
@@ -105,4 +105,52 @@ test('A mengundang B dan B menerima tanpa memilih track', async ({ page, context
   } finally {
     await secondContext.close();
   }
+});
+
+test('mahasiswa harus mengonfirmasi sebelum mengajukan gabung', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('authToken', 'test-pemohon');
+    sessionStorage.setItem('userId', 'pemohon');
+    sessionStorage.setItem('userRole', 'mahasiswa');
+    sessionStorage.setItem('userRoles', '["mahasiswa"]');
+  });
+  const enrollment = { id: 'enr-proyek', status: 'active', track: 'proyek1' };
+  const requests = [];
+  await page.route('**/api/**', async (route) => {
+    const req = route.request();
+    if (!['fetch', 'xhr'].includes(req.resourceType()) && req.method() !== 'OPTIONS') return route.continue();
+    const path = new URL(req.url()).pathname;
+    const headers = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-headers': '*',
+      'access-control-allow-methods': 'GET, POST, OPTIONS',
+    };
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (path.endsWith('/kelompok/permohonan')) {
+      requests.push(req.postDataJSON());
+      return route.fulfill({ status: 201, headers, json: { id: 'request-1', status: 'pending' } });
+    }
+    const outgoing = requests.length ? [{
+      id: 'request-1', kelompok_tujuan_id: 'grp-buka', kelompok_nama: 'Kelompok Terbuka',
+      kelompok_track: 'proyek1', diundang_nama: 'Ketua', status: 'pending',
+      kedaluwarsa_pada: '2027-01-01T07:00:00.000Z',
+    }] : [];
+    const response = path.endsWith('/profile') ? { track: 'proyek1', enrollments: [enrollment] }
+      : path.endsWith('/kelompok/available') ? [{ id: 'grp-buka', nama: 'Kelompok Terbuka', jumlah_anggota: 1, terkunci: 0 }]
+      : path.endsWith('/kelompok') ? { undangan_keluar: outgoing, data: null }
+      : {};
+    await route.fulfill({ headers, json: response });
+  });
+
+  await page.goto('/dashboard/mahasiswa/kelompok?enrollment_id=enr-proyek');
+  const join = page.getByRole('button', { name: 'Ajukan gabung', exact: true });
+  await join.click();
+  const dialog = page.getByRole('dialog', { name: 'Ajukan gabung ke kelompok?' });
+  await expect(dialog).toContainText('Kelompok Terbuka');
+  await dialog.getByRole('button', { name: 'Kembali' }).click();
+  expect(requests).toHaveLength(0);
+  await join.click();
+  await dialog.getByRole('button', { name: 'Ajukan gabung', exact: true }).click();
+  await expect(page.getByText('Permohonan gabung · Kelompok Terbuka')).toBeVisible();
+  expect(requests).toEqual([{ kelompok_id: 'grp-buka', enrollment_id: 'enr-proyek' }]);
 });

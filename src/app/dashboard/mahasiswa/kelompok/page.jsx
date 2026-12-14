@@ -36,15 +36,20 @@ const AKSI = {
   terima: { judul: 'Terima undangan?', tombol: 'Terima', sukses: 'Undangan diterima.' },
   tolak: { judul: 'Tolak undangan?', tombol: 'Tolak', sukses: 'Undangan ditolak.' },
   batalkan: { judul: 'Batalkan undangan?', tombol: 'Batalkan undangan', sukses: 'Undangan dibatalkan.' },
+  gabung: { judul: 'Ajukan gabung ke kelompok?', tombol: 'Ajukan gabung', sukses: 'Permohonan dikirim ke ketua kelompok.' },
+  sendiri: { judul: 'Lanjut sendiri?', tombol: 'Lanjut sendiri', sukses: 'Kelompok satu anggota berhasil dibuat dan dikunci.' },
+  kunci: { judul: 'Kunci kelompok?', tombol: 'Kunci kelompok', sukses: 'Kelompok dikunci.' },
+  buka: { judul: 'Buka kelompok?', tombol: 'Buka kelompok', sukses: 'Kelompok dibuka untuk permohonan gabung.' },
+  keluarkan: { judul: 'Keluarkan anggota?', tombol: 'Keluarkan anggota', sukses: 'Anggota dikeluarkan dari kelompok.' },
   keluar: { judul: 'Keluar dari kelompok?', tombol: 'Keluar dari kelompok', sukses: 'Anda sudah keluar dari kelompok.' },
 };
 
 function DaftarUndangan({ masuk = false, rows, onAction }) {
   return (
     <Card variant="muted">
-      <CardHeader><CardTitle>{masuk ? 'Undangan Masuk' : 'Undangan Terkirim'}</CardTitle></CardHeader>
+      <CardHeader><CardTitle>{masuk ? 'Undangan dan Permohonan Masuk' : 'Undangan dan Permohonan Terkirim'}</CardTitle></CardHeader>
       <CardContent className="space-y-3">
-        {rows.length === 0 && <p className="text-sm text-[var(--text-muted)]">Belum ada undangan.</p>}
+        {rows.length === 0 && <p className="text-sm text-[var(--text-muted)]">Belum ada undangan atau permohonan.</p>}
         {rows.map((row) => (
           <div key={row.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[var(--line)] p-3">
             <div className="min-w-0 space-y-1">
@@ -53,6 +58,9 @@ function DaftarUndangan({ masuk = false, rows, onAction }) {
                 {TRACK_LABELS[row.kelompok_track] || row.kelompok_track}
                 {row.periode_nama && ` · ${row.periode_nama}`}
               </p>
+              {row.kelompok_tujuan_id && (
+                <p className="text-sm text-[var(--text-muted)]">Permohonan gabung{row.kelompok_nama && ` · ${row.kelompok_nama}`}</p>
+              )}
               {row.status === 'pending' && (
                 <p className="text-sm text-[var(--text-muted)]">Berlaku sampai {formatAcademicDate(row.kedaluwarsa_pada, { withTime: true })}</p>
               )}
@@ -109,7 +117,9 @@ export default function KelompokPage() {
       const profileRes = await mahasiswaAPI.getProfile();
       const profile = profileRes.data?.data || profileRes.data || {};
       const projects = (profile.enrollments || []).filter((row) => TRACK_LABELS[row.track]);
-      const enrollment = projects.find((row) => row.id === selectedEnrollment) || projects[0];
+      const preferred = selectedEnrollment || new URLSearchParams(window.location.search).get('enrollment_id');
+      const enrollment = projects.find((row) => String(row.id) === preferred) || projects[0];
+      if (enrollment) setSelectedEnrollment(String(enrollment.id));
       const track = enrollment?.track || profile.track || null;
       setEnrollments(projects);
       setUserTrack(track);
@@ -123,7 +133,9 @@ export default function KelompokPage() {
         setLeaveState({ allowed: kData.bisa_keluar, blocks: kData.blokir_keluar || [] });
         if (!kData.kelompok && TRACK_LABELS[track]) {
           const availableGroups = await mahasiswaAPI.getAvailableKelompok(enrollment?.id);
-          setAvailable(availableGroups.ok && Array.isArray(availableGroups.data) ? availableGroups.data : []);
+          setAvailable(availableGroups.ok && Array.isArray(availableGroups.data)
+            ? availableGroups.data.filter((group) => group.terkunci === 0 || group.terkunci === false)
+            : []);
         } else {
           setAvailable([]);
         }
@@ -145,7 +157,7 @@ export default function KelompokPage() {
     Promise.resolve().then(loadData);
   }, [role, router, loadData]);
 
-  const enrollment = enrollments.find((row) => row.id === selectedEnrollment) || enrollments[0];
+  const enrollment = enrollments.find((row) => String(row.id) === selectedEnrollment) || enrollments[0];
   const hasPending = invitations.keluar.some((row) => row.status === 'pending');
 
   const handleInvite = async (event) => {
@@ -166,17 +178,24 @@ export default function KelompokPage() {
   };
 
   const confirmAction = async () => {
-    if (!action) return;
+    if (!action || busy) return;
     const handlers = {
       terima: mahasiswaAPI.terimaUndangan,
       tolak: mahasiswaAPI.tolakUndangan,
       batalkan: mahasiswaAPI.batalkanUndangan,
-      keluar: mahasiswaAPI.keluarKelompok,
+      keluar: () => mahasiswaAPI.keluarKelompok(enrollment?.id),
+      gabung: () => mahasiswaAPI.joinKelompok(action.row.id, enrollment?.id),
+      sendiri: () => mahasiswaAPI.lanjutSendiri(enrollment?.id),
+      kunci: () => mahasiswaAPI.aturKunciKelompok(true, enrollment?.id),
+      buka: () => mahasiswaAPI.aturKunciKelompok(false, enrollment?.id),
+      keluarkan: () => mahasiswaAPI.keluarkanAnggotaKelompok(action.row.id, enrollment?.id),
     };
     setBusy(true);
     try {
       const response = await handlers[action.tipe](action.row?.id || enrollment?.id);
-      if (response.ok) toast.success(AKSI[action.tipe].sukses);
+      if (response.ok) toast.success(AKSI[action.tipe].sukses.replace(
+        'Undangan', action.row?.kelompok_tujuan_id ? 'Permohonan' : 'Undangan',
+      ));
       else toast.error(response.error || 'Gagal memperbarui undangan.');
       setAction(null);
       await loadData();
@@ -207,19 +226,11 @@ export default function KelompokPage() {
     }
   };
 
-  const handleJoin = async (id) => {
-    try {
-      const res = await mahasiswaAPI.joinKelompok(id, enrollment?.id);
-      if (res.ok) {
-        toast.success('Berhasil bergabung ke kelompok!');
-        loadData();
-      } else {
-        toast.error(res.error || 'Gagal bergabung');
-      }
-    } catch {
-      toast.error('Kesalahan jaringan');
-    }
-  };
+  const invitationAction = ['terima', 'tolak', 'batalkan'].includes(action?.tipe);
+  const requestAction = invitationAction && Boolean(action.row.kelompok_tujuan_id);
+  const actionTitle = requestAction
+    ? AKSI[action.tipe].judul.replace('undangan', 'permohonan gabung')
+    : AKSI[action?.tipe]?.judul;
 
   if (loading) {
     return <LoadingState variant="dashboard" label="Memuat data kelompok" />;
@@ -244,18 +255,24 @@ export default function KelompokPage() {
         {action && (
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>{AKSI[action.tipe].judul}</DialogTitle>
+              <DialogTitle>{actionTitle}</DialogTitle>
               <DialogDescription>
-                {action.tipe === 'keluar' ? myKelompok?.nama : (
+                {invitationAction ? (
                   <>
-                    Undangan {TRACK_LABELS[action.row.kelompok_track] || action.row.kelompok_track}
+                    {requestAction ? 'Permohonan gabung' : 'Undangan'} {TRACK_LABELS[action.row.kelompok_track] || action.row.kelompok_track}
                     {action.row.periode_nama && ` · ${action.row.periode_nama}`}.
-                    {action.tipe === 'terima' && (
-                      <> Anda akan bergabung dengan {action.row.pengundang_nama} ({action.row.pengundang_npm})
-                        {action.row.kelompok_nama ? ` di ${action.row.kelompok_nama}` : ' dalam kelompok baru'}.</>
-                    )}
+                    {action.tipe === 'terima' && (requestAction
+                      ? ` ${action.row.pengundang_nama} akan bergabung ke kelompok Anda.`
+                      : ` Anda akan bergabung dengan ${action.row.pengundang_nama} (${action.row.pengundang_npm}).`)}
                   </>
-                )}
+                ) : {
+                  gabung: `Ketua ${action.row?.nama} akan memutuskan permohonan Anda.`,
+                  sendiri: 'Sistem akan membuat kelompok satu anggota yang terkunci. Anda tetap bisa mengundang partner.',
+                  keluarkan: `${action.row?.nama} akan keluar dari kelompok dan tetap terdaftar di track saat ini.`,
+                  keluar: 'Track Anda tetap aktif. Anda bisa memilih kelompok lain atau lanjut sendiri.',
+                  kunci: 'Permohonan gabung yang menunggu akan dibatalkan. Anda tetap bisa mengundang partner.',
+                  buka: 'Mahasiswa dari track dan periode yang sama bisa mengajukan permohonan gabung.',
+                }[action.tipe]}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
@@ -315,7 +332,7 @@ export default function KelompokPage() {
             </div>
             {myKelompok && (
               <Badge variant="outline">
-                {TRACK_LABELS[myKelompok.track] || myKelompok.track}
+                {myKelompok.terkunci ? 'Terkunci' : 'Terbuka untuk permohonan'}
               </Badge>
             )}
           </div>
@@ -345,11 +362,17 @@ export default function KelompokPage() {
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-[var(--text-strong)] truncate">
                           {m.nama}
+                          {String(m.id) === String(myKelompok.ketua_mahasiswa_id) && <Badge variant="outline" className="ml-2">Ketua</Badge>}
                         </p>
                         <p className="text-xs text-[var(--text-muted)] font-mono tabular-nums">
                           {m.npm}
                         </p>
                       </div>
+                      {myKelompok.saya_ketua && leaveState.allowed && String(m.id) !== String(myKelompok.ketua_mahasiswa_id) && (
+                        <Button size="sm" variant="outline" onClick={() => setAction({ tipe: 'keluarkan', row: m })}>
+                          Keluarkan
+                        </Button>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -357,7 +380,7 @@ export default function KelompokPage() {
                 {members.length < 2 ? (
                   <p className="text-xs text-[hsl(var(--ctp-peach))] mt-3 flex items-center gap-1.5">
                     <Clock className="h-3.5 w-3.5 shrink-0" />
-                    <span>Menunggu 1 anggota rekan kelompok lagi.</span>
+                    <span>Satu anggota. Anda bisa lanjut sendiri atau mengundang partner.</span>
                   </p>
                 ) : (
                   <p className="text-xs text-[hsl(var(--ctp-green))] mt-3 flex items-center gap-1.5">
@@ -366,6 +389,11 @@ export default function KelompokPage() {
                   </p>
                 )}
               </div>
+              {myKelompok.saya_ketua && leaveState.allowed && members.length === 1 && (
+                <Button variant="outline" onClick={() => setAction({ tipe: myKelompok.terkunci ? 'buka' : 'kunci' })}>
+                  {myKelompok.terkunci ? 'Buka kelompok' : 'Kunci kelompok'}
+                </Button>
+              )}
               {leaveState.allowed && (
                 <Button variant="outline" onClick={() => setAction({ tipe: 'keluar' })}>Keluar dari kelompok</Button>
               )}
@@ -380,7 +408,8 @@ export default function KelompokPage() {
             <EmptyState
               icon={Users}
               title="Belum tergabung dalam kelompok"
-              description="Buat kelompok baru di bawah atau bergabung ke kelompok yang masih membuka slot anggota."
+              description="Sebelum mengajukan proposal, buat kelompok, ajukan gabung, atau lanjut sendiri."
+              action={enrollment && <Button disabled={busy || creating || hasPending} onClick={() => setAction({ tipe: 'sendiri' })}>Lanjut sendiri</Button>}
             />
           )}
         </CardContent>
@@ -416,7 +445,7 @@ export default function KelompokPage() {
                     />
                     <Button
                       onClick={handleCreate}
-                      disabled={creating}
+                      disabled={creating || busy || hasPending}
                       className="min-h-[44px] shrink-0"
                     >
                       <Plus className="h-4 w-4 mr-1.5" />
@@ -466,11 +495,12 @@ export default function KelompokPage() {
                         </div>
                       </div>
                       <Button
-                        onClick={() => handleJoin(k.id)}
+                        onClick={() => setAction({ tipe: 'gabung', row: k })}
+                        disabled={busy || creating || hasPending}
                         size="sm"
                         className="min-h-[44px] shrink-0"
                       >
-                        <UserPlus className="h-4 w-4 mr-1.5" /> Gabung
+                        <UserPlus className="h-4 w-4 mr-1.5" /> Ajukan gabung
                       </Button>
                     </div>
                   ))}
