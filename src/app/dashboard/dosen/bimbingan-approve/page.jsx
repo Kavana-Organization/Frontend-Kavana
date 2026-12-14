@@ -54,18 +54,26 @@ const STATUS_LABEL = {
   approved: 'ACC',
   pending: 'Menunggu',
   waiting: 'Menunggu',
-  rejected: 'Revisi',
+  rejected: 'Ditolak',
+  needs_revision: 'Perlu Revisi',
 };
 
 const FILTER_LABEL = {
   all: 'Semua',
   waiting: 'Menunggu',
   approved: 'ACC',
-  rejected: 'Revisi',
+  rejected: 'Ditolak',
+  needs_revision: 'Perlu Revisi',
 };
 
 const REVIEWABLE_STATUSES = new Set(['pending', 'waiting']);
-const FILTER_OPTIONS = ['all', 'waiting', 'approved', 'rejected'];
+const FILTER_OPTIONS = ['all', 'waiting', 'needs_revision', 'approved', 'rejected'];
+
+const REVIEW_ACTIONS = {
+  approved: { title: 'Setujui bimbingan?', label: 'Setujui', field: 'Catatan pembimbing (opsional)' },
+  needs_revision: { title: 'Minta revisi bimbingan?', label: 'Minta Revisi', field: 'Arahan revisi' },
+  rejected: { title: 'Tolak bimbingan?', label: 'Tolak', field: 'Alasan penolakan' },
+};
 
 function normalizeStatus(value) {
   return String(value || '').toLowerCase();
@@ -79,6 +87,7 @@ function pickDisplayStatus(currentStatus, incomingStatus) {
   const current = normalizeStatus(currentStatus);
   const incoming = normalizeStatus(incomingStatus);
 
+  if (current === 'needs_revision' || incoming === 'needs_revision') return 'needs_revision';
   if (isReviewableStatus(incoming)) return incoming;
   if (isReviewableStatus(current)) return current;
   if (current === 'approved' && incoming === 'rejected') return incoming;
@@ -109,7 +118,7 @@ function aggregateBimbinganForDisplay(list) {
     }
 
     const tanggalKey = String(item?.tanggal || '').slice(0, 10);
-    const key = `grp:${item.kelompok_id}:${item.minggu_ke}:${tanggalKey}:${item.topik || ''}`;
+    const key = `grp:${item.kelompok_id}:${item.jadwal_id ?? ''}:${item.minggu_ke}:${tanggalKey}:${item.topik || ''}`;
     const current = map.get(key);
 
     if (!current) {
@@ -143,6 +152,7 @@ export default function BimbinganApprovePage() {
   const [detailRow, setDetailRow] = useState(null);
   const [actionModal, setActionModal] = useState(null);
   const [catatan, setCatatan] = useState('');
+  const [reviewing, setReviewing] = useState(false);
   const [qrModal, setQrModal] = useState(null);
   const [qrLoading, setQrLoading] = useState(false);
 
@@ -177,36 +187,30 @@ export default function BimbinganApprovePage() {
     loadData();
   }, [loadData, role, router]);
 
-  const handleAction = async (targetIds, status) => {
-    const ids = Array.isArray(targetIds) ? targetIds : [targetIds];
-    if (ids.length === 0) return;
+  const openReview = (row, status) => {
+    setCatatan('');
+    setActionModal({ id: row.id, status });
+  };
 
+  const handleAction = async () => {
+    if (!actionModal || reviewing || bulk.busy) return;
+    const { id, status } = actionModal;
+    const note = catatan.trim();
+    if (status !== 'approved' && !note) return;
+    setReviewing(true);
     try {
-      let success = 0;
-      let firstError = '';
-
-      for (const id of ids) {
-        const res = await dosenAPI.approveBimbingan(id, status, catatan);
-        if (res.ok) {
-          success += 1;
-        } else if (!firstError) {
-          firstError = res.error || 'Gagal';
-        }
+      const res = await dosenAPI.approveBimbingan(id, status, note);
+      if (!res.ok) {
+        toast.error(res.error || 'Gagal menyimpan review');
+        return;
       }
-
-      if (success > 0) {
-        toast.success(status === 'approved' ? 'Berhasil disetujui!' : 'Berhasil ditolak');
-        setActionModal(null);
-        setDetailRow(null);
-        setCatatan('');
-        loadData();
-      }
-
-      if (success !== ids.length) {
-        toast.error(firstError || 'Sebagian data gagal diproses');
-      }
-    } catch {
-      toast.error('Kesalahan jaringan');
+      toast.success(status === 'needs_revision' ? 'Permintaan revisi dikirim.' : `Bimbingan ${status === 'approved' ? 'disetujui' : 'ditolak'}.`);
+      setActionModal(null);
+      setDetailRow(null);
+      setCatatan('');
+      await loadData();
+    } finally {
+      setReviewing(false);
     }
   };
 
@@ -253,6 +257,7 @@ export default function BimbinganApprovePage() {
     .map((b) => ({ key: b.display_key, target: b.id }));
   const bulk = useBulkReview(reviewable, dosenAPI.approveBimbingan, loadData);
   const waitingCount = displayList.filter((b) => isReviewableStatus(b.status)).length;
+  const reviewAction = REVIEW_ACTIONS[actionModal?.status];
   const approvedCount = displayList.filter((b) => normalizeStatus(b.status) === 'approved').length;
 
   if (loading) {
@@ -310,7 +315,7 @@ export default function BimbinganApprovePage() {
                 size="sm"
                 variant={filter === f ? 'default' : 'outline'}
                 aria-pressed={filter === f}
-                disabled={bulk.busy}
+                disabled={bulk.busy || reviewing}
                 onClick={() => {
                   if (filter !== f) bulk.clear();
                   setFilter(f);
@@ -324,6 +329,7 @@ export default function BimbinganApprovePage() {
         <CardContent>
           <BulkReviewControls
             bulk={bulk}
+            disabled={reviewing}
             total={reviewable.length}
             label="sesi bimbingan"
             emptyMessage={waitingCount
@@ -412,8 +418,8 @@ export default function BimbinganApprovePage() {
                                     size="icon-sm"
                                     variant="outline"
                                     aria-label={`Setujui bimbingan ${b.display_name || ''}`}
-                                    disabled={bulk.busy}
-                                    onClick={() => handleAction(b.ids || [b.id], 'approved')}
+                                    disabled={bulk.busy || reviewing}
+                                    onClick={() => openReview(b, 'approved')}
                                     className="border-[hsl(var(--ctp-green)/0.4)] bg-[hsl(var(--ctp-green)/0.12)] text-[hsl(var(--ctp-green))] hover:bg-[hsl(var(--ctp-green)/0.20)]"
                                   >
                                     <CheckCircle2 className="h-4 w-4" />
@@ -429,19 +435,23 @@ export default function BimbinganApprovePage() {
                                     size="icon-sm"
                                     variant="outline"
                                     aria-label={`Tolak bimbingan ${b.display_name || ''}`}
-                                    disabled={bulk.busy}
-                                    onClick={() => {
-                                      setActionModal({ ids: b.ids || [b.id] });
-                                      setCatatan('');
-                                    }}
+                                    disabled={bulk.busy || reviewing}
+                                    onClick={() => openReview(b, 'rejected')}
                                     className="border-[hsl(var(--ctp-red)/0.4)] bg-[hsl(var(--ctp-red)/0.12)] text-[hsl(var(--ctp-red))] hover:bg-[hsl(var(--ctp-red)/0.20)]"
                                   >
                                     <XCircle className="h-4 w-4" />
                                   </Button>
                                 </TooltipTrigger>
-                                <TooltipContent>Minta revisi / tolak</TooltipContent>
+                                <TooltipContent>Tolak bimbingan</TooltipContent>
                               </Tooltip>
                             </>
+                          )}
+
+                          {isReviewableStatus(status) && (
+                            <Button type="button" size="sm" variant="outline" disabled={bulk.busy || reviewing}
+                              onClick={() => openReview(b, 'needs_revision')}>
+                              Minta Revisi
+                            </Button>
                           )}
 
                           {status === 'approved' ? (
@@ -504,13 +514,29 @@ export default function BimbinganApprovePage() {
                   </div>
                   {detailRow.catatan ? (
                     <div className="pt-2 border-t border-[var(--line)]">
-                      <p className="text-xs font-medium text-[var(--text-muted)]">Catatan</p>
+                      <p className="text-xs font-medium text-[var(--text-muted)]">Catatan mahasiswa</p>
                       <p className="mt-0.5 text-[var(--text-body)] whitespace-pre-line break-words">
                         {detailRow.catatan}
                       </p>
                     </div>
                   ) : null}
                 </div>
+
+                {detailRow.catatan_pembimbing && (
+                  <div>
+                    <p className="text-xs font-semibold">Catatan pembimbing</p>
+                    <p className="whitespace-pre-line break-words">{detailRow.catatan_pembimbing}</p>
+                  </div>
+                )}
+                {detailRow.revisi_file_url && (
+                  <div>
+                    <p className="text-xs font-semibold">Hasil revisi terakhir</p>
+                    <a href={detailRow.revisi_file_url} target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">
+                      Buka hasil revisi di Google Drive
+                    </a>
+                    {detailRow.catatan_revisi_mahasiswa && <p className="whitespace-pre-line break-words">{detailRow.catatan_revisi_mahasiswa}</p>}
+                  </div>
+                )}
 
                 {normalizeStatus(detailRow.status) === 'approved' ? (
                   <div className="rounded-xl border border-[hsl(var(--ctp-blue)/0.35)] bg-[hsl(var(--ctp-blue)/0.08)] p-3.5 flex items-center justify-between gap-3">
@@ -536,20 +562,21 @@ export default function BimbinganApprovePage() {
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={bulk.busy}
-                    onClick={() => {
-                      setActionModal({ ids: detailRow.ids || [detailRow.id] });
-                      setCatatan('');
-                    }}
+                    disabled={bulk.busy || reviewing}
+                    onClick={() => openReview(detailRow, 'rejected')}
                     className="border-[hsl(var(--ctp-red)/0.4)] text-[hsl(var(--ctp-red))]"
                   >
                     <XCircle className="h-4 w-4" />
-                    <span>Tolak / Revisi</span>
+                    <span>Tolak</span>
+                  </Button>
+                  <Button type="button" variant="outline" disabled={bulk.busy || reviewing}
+                    onClick={() => openReview(detailRow, 'needs_revision')}>
+                    Minta Revisi
                   </Button>
                   <Button
                     type="button"
-                    disabled={bulk.busy}
-                    onClick={() => handleAction(detailRow.ids || [detailRow.id], 'approved')}
+                    disabled={bulk.busy || reviewing}
+                    onClick={() => openReview(detailRow, 'approved')}
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     <span>Setujui</span>
@@ -561,43 +588,27 @@ export default function BimbinganApprovePage() {
         </SheetContent>
       </Sheet>
 
-      {/* Rejection Dialog */}
-      <DashboardDialog
-        open={!!actionModal}
-        title="Alasan Revisi"
-        onOpenChange={(open) => {
-          if (!open) {
-            setActionModal(null);
-            setCatatan('');
-          }
-        }}
-      >
-        <h3 className="text-lg font-semibold text-[var(--text-strong)] mb-3">Alasan Revisi</h3>
-        <Field label="Catatan Revisi" hint="Berikan arahan perbaikan untuk sesi bimbingan ini.">
-          {(a11y) => (
-            <Textarea
-              {...a11y}
-              name="catatan"
-              value={catatan}
-              onChange={(e) => setCatatan(e.target.value)}
-              rows={3}
-              placeholder="Catatan revisi..."
-              className="bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-strong)]"
-            />
-          )}
-        </Field>
-        <div className="flex justify-end gap-3 mt-4">
-          <Button type="button" variant="outline" onClick={() => setActionModal(null)}>
-            Batal
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            onClick={() => handleAction(actionModal?.ids || [], 'rejected')}
-          >
-            Tolak
-          </Button>
-        </div>
+      <DashboardDialog open={!!reviewAction} title={reviewAction?.title}
+        onOpenChange={(open) => { if (!open && !reviewing) setActionModal(null); }}>
+        {reviewAction && (
+          <>
+            <h3 className="text-lg font-semibold mb-3">{reviewAction.title}</h3>
+            <Field label={reviewAction.field} required={actionModal.status !== 'approved'}>
+              {(a11y) => (
+                <Textarea {...a11y} name="catatan" value={catatan} maxLength={1000}
+                  onChange={(event) => setCatatan(event.target.value)} rows={3} disabled={reviewing} />
+              )}
+            </Field>
+            <div className="flex justify-end gap-3 mt-4">
+              <Button type="button" variant="outline" disabled={reviewing} onClick={() => setActionModal(null)}>Batal</Button>
+              <Button type="button" variant={actionModal.status === 'rejected' ? 'destructive' : 'default'}
+                disabled={reviewing || (actionModal.status !== 'approved' && !catatan.trim())}
+                onClick={handleAction}>
+                {reviewing ? 'Menyimpan…' : reviewAction.label}
+              </Button>
+            </div>
+          </>
+        )}
       </DashboardDialog>
 
       {/* QR Signature Dialog */}

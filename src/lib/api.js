@@ -342,6 +342,14 @@ export const mahasiswaAPI = {
         }),
 
     getMyBimbingan: () => apiRequest('/api/mahasiswa/bimbingan'),
+    submitBimbinganRevision: (id, file_url, catatan) =>
+        apiRequest(`/api/mahasiswa/bimbingan/${encodeURIComponent(id)}/revisi`, {
+            method: 'POST',
+            body: JSON.stringify({ file_url, catatan }),
+        }).then((result) => {
+            if (result.ok) triggerMutationEvent(REALTIME_EVENTS.BIMBINGAN_CREATED);
+            return result;
+        }),
 
     createBimbingan: (data) =>
         apiRequest('/api/mahasiswa/bimbingan', {

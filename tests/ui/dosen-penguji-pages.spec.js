@@ -410,6 +410,29 @@ test.describe('Task 13 — Dosen & Penguji Pages Redesign', () => {
     await expect(page.getByRole('checkbox', { name: /Pilih bimbingan Aulia/ })).not.toBeChecked();
   });
 
+  test('pembimbing meminta revisi dengan arahan wajib', async ({ page }) => {
+    await setupMockRole(page, 'dosen');
+    let submitted;
+    await page.route(/\/api\/dosen\/bimbingan(?:\/201\/status)?$/, async (route) => {
+      if (route.request().method() === 'PATCH') {
+        submitted = route.request().postDataJSON();
+        return route.fulfill({ json: { message: 'ok' } });
+      }
+      await route.fulfill({ json: [{
+        ...mockBimbingan[0], status: submitted?.status || 'pending', catatan_pembimbing: submitted?.catatan,
+      }] });
+    });
+    await page.goto('/dashboard/dosen/bimbingan-approve');
+    await page.getByRole('button', { name: 'Minta Revisi', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Minta revisi bimbingan?' });
+    const confirm = dialog.getByRole('button', { name: 'Minta Revisi', exact: true });
+    await expect(confirm).toBeDisabled();
+    await dialog.getByRole('textbox', { name: 'Arahan revisi' }).fill('Perbaiki Bab 1');
+    await confirm.click();
+    await expect(page.locator('tbody').getByText('Perlu Revisi', { exact: true })).toBeVisible();
+    expect(submitted).toEqual({ status: 'needs_revision', catatan: 'Perbaiki Bab 1' });
+  });
+
   test('bimbingan-approve: dense Table stackOnMobile, Sheet drawer, aria-label icon buttons, Field rejection, and QR block', async ({ page }, testInfo) => {
     await setupMockRole(page, 'dosen');
     await page.goto('/dashboard/dosen/bimbingan-approve');
@@ -444,10 +467,10 @@ test.describe('Task 13 — Dosen & Penguji Pages Redesign', () => {
     await expect(sheet).toContainText(/Sudah menyelesaikan perancangan tabel/i);
 
     // Open rejection dialog and verify Field label->textarea association
-    await sheet.getByRole('button', { name: /Tolak \/ Revisi/i }).click();
-    const dialog = page.getByRole('dialog', { name: /Alasan Revisi/i });
+    await sheet.getByRole('button', { name: 'Tolak', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: /Tolak bimbingan/i });
     await expect(dialog).toBeVisible();
-    const catatanLabel = dialog.locator('label:has-text("Catatan Revisi")');
+    const catatanLabel = dialog.locator('label:has-text("Alasan penolakan")');
     const catatanTextarea = dialog.locator('textarea[name="catatan"]');
     expect(await catatanLabel.getAttribute('for')).toBe(await catatanTextarea.getAttribute('id'));
     await dialog.getByRole('button', { name: /Batal/i }).click();

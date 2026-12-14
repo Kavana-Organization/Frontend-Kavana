@@ -405,6 +405,36 @@ test.describe('Task 12 — Mahasiswa Dashboard & Pages Redesign', () => {
     await expect(badges.first()).toBeVisible();
   });
 
+  test('mahasiswa mengirim hasil revisi pada sesi bimbingan yang sama', async ({ page }) => {
+    await setupMockMahasiswa(page);
+    const url = 'https://drive.google.com/file/d/hasil-bab-1/view';
+    let submitted;
+    await page.route(/\/api\/mahasiswa\/bimbingan(?:\/\d+\/revisi)?$/, async (route) => {
+      if (route.request().method() === 'POST') {
+        submitted = route.request().postDataJSON();
+        return route.fulfill({ json: { message: 'Revisi dikirim' } });
+      }
+      await route.fulfill({ json: [{
+        id: 91, tanggal: '2026-06-01', minggu_ke: 1, topik: 'Review bab pertama',
+        catatan: 'Membahas masalah penelitian', catatan_pembimbing: 'Perbaiki Bab 1',
+        status: submitted ? 'pending' : 'needs_revision', revisi_file_url: submitted?.file_url,
+      }] });
+    });
+    await page.goto('/dashboard/mahasiswa/bimbingan');
+    const timeline = page.getByTestId('bimbingan-logbook-timeline');
+    await expect(timeline.getByText('Perlu Revisi', { exact: true })).toBeVisible();
+    await expect(timeline.getByText('Membahas masalah penelitian')).toBeVisible();
+    await expect(timeline.getByText('Perbaiki Bab 1')).toBeVisible();
+    await timeline.getByRole('button', { name: 'Kirim hasil revisi' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Kirim hasil revisi bimbingan' });
+    await dialog.getByRole('textbox', { name: /Link hasil revisi Google Drive/ }).fill(url);
+    await dialog.getByRole('textbox', { name: /Catatan hasil revisi/ }).fill('Rumusan masalah diperbarui');
+    await dialog.getByRole('button', { name: 'Kirim hasil revisi' }).click();
+    await expect(timeline.getByRole('link', { name: 'Hasil revisi terakhir di Google Drive' })).toHaveAttribute('href', url);
+    await expect(timeline.getByText('Perlu Revisi', { exact: true })).toHaveCount(0);
+    expect(submitted).toEqual({ file_url: url, catatan: 'Rumusan masalah diperbarui' });
+  });
+
   test('Subpage /bimbingan: Field label associations, empty-state action, and LoadingState', async ({ page }) => {
     // 1. Normal state with sessions
     await setupMockMahasiswa(page);

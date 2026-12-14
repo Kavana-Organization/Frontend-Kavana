@@ -30,6 +30,7 @@ import { EmptyState, ErrorState } from '@/components/shared/empty-state';
 import { useAuthStore } from '@/store/auth-store';
 import { mahasiswaAPI } from '@/lib/api';
 import { formatAcademicDate } from '@/lib/status-tone';
+import { getGoogleDriveLinkError } from '@/lib/validation';
 import { DashboardDialog } from '@/components/shared/dashboard-dialog';
 
 const MAX_SESSIONS = 8;
@@ -76,6 +77,8 @@ export default function BimbinganPage() {
   const [form, setForm] = useState({ date: '', topic: '', notes: '' });
   const [exporting, setExporting] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [revision, setRevision] = useState(null);
+  const [sendingRevision, setSendingRevision] = useState(false);
 
   useEffect(() => {
     if (role && role !== 'mahasiswa') {
@@ -115,6 +118,10 @@ export default function BimbinganPage() {
           date: toDateInputValue(b.tanggal),
           topic: b.topik || b.kegiatan || '',
           notes: b.catatan || '',
+          supervisorNote: b.catatan_pembimbing || '',
+          revisionLink: b.revisi_file_url || '',
+          revisionNote: b.catatan_revisi_mahasiswa || '',
+          revisionSentAt: b.revisi_dikirim_pada,
           mingguKe: b.minggu_ke,
           status: b.status || 'pending',
         })));
@@ -187,6 +194,27 @@ export default function BimbinganPage() {
       }
     } catch {
       toast.error('Kesalahan jaringan');
+    }
+  };
+
+  const sendRevision = async (event) => {
+    event.preventDefault();
+    if (!revision || sendingRevision) return;
+    const url = revision.url.trim();
+    const error = getGoogleDriveLinkError(url, 'Link hasil revisi');
+    if (error) return toast.error(error);
+    setSendingRevision(true);
+    try {
+      const res = await mahasiswaAPI.submitBimbinganRevision(revision.id, url, revision.note.trim());
+      if (!res.ok) {
+        toast.error(res.error || 'Gagal mengirim hasil revisi.');
+        return;
+      }
+      toast.success('Hasil revisi dikirim ke pembimbing untuk direview ulang.');
+      setRevision(null);
+      await loadAll();
+    } finally {
+      setSendingRevision(false);
     }
   };
 
@@ -385,18 +413,40 @@ export default function BimbinganPage() {
                         <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
                           {s.date ? `${formatAcademicDate(s.date)} (${s.date})` : '-'}
                         </span>
-                        <StatusBadge status={s.status} />
+                        <StatusBadge status={s.status} label={s.status === 'needs_revision' ? 'Perlu Revisi' : undefined} />
                       </div>
                       <p className="text-sm font-semibold text-[var(--text-strong)] break-words">
                         {s.topic}
                       </p>
                       {s.notes && (
-                        <p className="text-xs text-[var(--text-body)] mt-1 whitespace-pre-line break-words line-clamp-3">
-                          {s.notes}
-                        </p>
+                        <div className="mt-2 text-xs">
+                          <p className="font-semibold">Catatan mahasiswa</p>
+                          <p className="whitespace-pre-line break-words">{s.notes}</p>
+                        </div>
+                      )}
+                      {s.supervisorNote && (
+                        <div className="mt-2 rounded-md border border-[var(--line)] p-2 text-sm">
+                          <p className="font-semibold">Catatan pembimbing</p>
+                          <p className="whitespace-pre-line break-words">{s.supervisorNote}</p>
+                        </div>
+                      )}
+                      {s.revisionLink && (
+                        <div className="mt-2 text-sm">
+                          <a href={s.revisionLink} target="_blank" rel="noreferrer" className="text-[var(--accent)] underline">
+                            Hasil revisi terakhir di Google Drive
+                          </a>
+                          {s.revisionSentAt && <p className="text-xs text-[var(--text-muted)]">Dikirim {formatAcademicDate(s.revisionSentAt, { withTime: true })}</p>}
+                          {s.revisionNote && <p className="whitespace-pre-line break-words">{s.revisionNote}</p>}
+                        </div>
+                      )}
+                      {s.status === 'needs_revision' && !isScheduleCompleted && (
+                        <Button type="button" size="sm" variant="outline" className="mt-3"
+                          onClick={() => setRevision({ id: s.id, url: '', note: '', supervisorNote: s.supervisorNote })}>
+                          Kirim hasil revisi
+                        </Button>
                       )}
                     </div>
-                    <Button
+                    {s.status !== 'needs_revision' && <Button
                       variant="ghost"
                       size="icon"
                       onClick={() => openEdit(i)}
@@ -404,7 +454,7 @@ export default function BimbinganPage() {
                       className="shrink-0 h-11 w-11 text-[var(--text-muted)] hover:text-[var(--text-strong)]"
                     >
                       <Edit className="h-4 w-4" />
-                    </Button>
+                    </Button>}
                   </div>
                 </li>
               ))}
@@ -412,6 +462,30 @@ export default function BimbinganPage() {
           )}
         </CardContent>
       </Card>
+
+      <DashboardDialog open={!!revision} title="Kirim hasil revisi bimbingan"
+        onOpenChange={(open) => { if (!open && !sendingRevision) setRevision(null); }}>
+        {revision && (
+          <form onSubmit={sendRevision} className="space-y-4">
+            <h3 className="text-lg font-semibold">Kirim hasil revisi bimbingan</h3>
+            {revision.supervisorNote && <p className="whitespace-pre-line break-words">{revision.supervisorNote}</p>}
+            <Field label="Link hasil revisi Google Drive" required hint="Pastikan pembimbing bisa membuka tautannya.">
+              {(a11y) => <Input {...a11y} type="url" required maxLength={2048} disabled={sendingRevision}
+                value={revision.url} onChange={(e) => setRevision((prev) => ({ ...prev, url: e.target.value }))} />}
+            </Field>
+            <Field label="Catatan hasil revisi (opsional)">
+              {(a11y) => <Textarea {...a11y} maxLength={1000} disabled={sendingRevision}
+                value={revision.note} onChange={(e) => setRevision((prev) => ({ ...prev, note: e.target.value }))} />}
+            </Field>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" disabled={sendingRevision} onClick={() => setRevision(null)}>Batal</Button>
+              <Button type="submit" disabled={sendingRevision || !revision.url.trim()}>
+                {sendingRevision ? 'Mengirim…' : 'Kirim hasil revisi'}
+              </Button>
+            </div>
+          </form>
+        )}
+      </DashboardDialog>
 
       {/* Modal Dialog */}
       <DashboardDialog open={showModal} onOpenChange={setShowModal}>

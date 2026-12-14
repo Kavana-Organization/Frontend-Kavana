@@ -8,7 +8,7 @@ export function isValidGoogleDriveLink(value) {
     const url = new URL(input);
     return url.protocol === 'https:'
       && url.hostname === 'drive.google.com'
-      && url.pathname.startsWith('/drive');
+      && (/^\/drive(?:\/|$)/.test(url.pathname) || /^\/file\/d\/[\w-]+(?:\/|$)/.test(url.pathname));
   } catch {
     return false;
   }
@@ -17,5 +17,5 @@ export function isValidGoogleDriveLink(value) {
 export function getGoogleDriveLinkError(value, label = 'Link') {
   return isValidGoogleDriveLink(value)
     ? ''
-    : `${label} harus memakai format ${GOOGLE_DRIVE_LINK_PREFIX}...`;
+    : `${label} harus berupa tautan file atau folder Google Drive.`;
 }
