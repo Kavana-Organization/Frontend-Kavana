@@ -215,8 +215,12 @@ export default function ApprovePembimbingPage() {
                           size="sm"
                           disabled={tanpaKelompok}
                           onClick={() => {
+                            const usulanId = String(m.usulan_dosen_id ?? '');
+                            const usulan = dosen.find((d) => (
+                              String(d.id) === usulanId && (d.is_active == null || Number(d.is_active) === 1)
+                            ));
                             setModal(m.id);
-                            setSelectedDosen('');
+                            setSelectedDosen(usulan ? usulanId : '');
                             setSelectedDosenKedua('');
                           }}
                         >

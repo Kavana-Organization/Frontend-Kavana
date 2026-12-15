@@ -554,19 +554,57 @@ test.describe('Task 14 — Koordinator & Kaprodi Pages Redesign', () => {
     }]);
   });
 
-  test('Assign Pembimbing treats a one-member project as a kelompok', async ({ page }) => {
+  test('Assign Pembimbing preselects the proposed lecturer for a group and submits an explicit override', async ({ page }) => {
     await setupMockRole(page, 'koordinator');
     await page.route(/\/api\/koordinator\/mahasiswa$/, (route) => route.fulfill({ json: [{
       id: 'MHS1', nama: 'Anggota Mandiri', npm: '12345',
       kelompok_id: 'KLP1', kelompok_nama: 'Kelompok Mandiri', track: 'proyek3',
       anggota: [{ id: 'MHS1', nama: 'Anggota Mandiri', npm: '12345' }],
       status_proposal: 'approved', dosen_id: null,
+      usulan_dosen_id: '10', usulan_dosen_nama: ACADEMIC_DOSEN_NAME,
     }] }));
+    const requests = [];
+    await page.route(/\/api\/koordinator\/assign-dosen$/, async (route) => {
+      requests.push(route.request().postDataJSON());
+      await route.fulfill({ json: { message: 'Berhasil' } });
+    });
+
     await page.goto('/dashboard/koordinator/approve-pembimbing');
     const row = page.getByRole('row').filter({ hasText: 'Kelompok Mandiri' });
     await expect(row).toContainText('Anggota Mandiri');
     await row.getByRole('button', { name: 'Assign' }).click();
-    await expect(page.getByRole('dialog')).toContainText('Kelompok Mandiri');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('Kelompok Mandiri');
+    const select = dialog.getByRole('combobox', { name: 'Dosen Pembimbing', exact: true });
+    await expect(select).toHaveText(ACADEMIC_DOSEN_NAME);
+    expect(requests).toHaveLength(0);
+
+    await select.click();
+    await page.getByRole('option', { name: /Siti Nurhayati/ }).click();
+    await dialog.getByRole('button', { name: 'Tugaskan' }).click();
+    await expect(dialog).toBeHidden();
+    expect(requests).toEqual([{
+      mahasiswa_id: 'MHS1', dosen_id: '11', dosen_id_2: null, enrollment_id: null,
+    }]);
+  });
+
+  test('Assign Pembimbing leaves the dropdown empty when a proposed lecturer is inactive', async ({ page }) => {
+    await setupMockRole(page, 'koordinator');
+    await page.route(/\/api\/koordinator\/mahasiswa$/, (route) => route.fulfill({ json: [{
+      id: 'MHS1', nama: 'Mahasiswa Uji', npm: '12345', track: 'internship1',
+      status_proposal: 'approved', dosen_id: null,
+      usulan_dosen_id: 10, usulan_dosen_nama: ACADEMIC_DOSEN_NAME,
+    }] }));
+    await page.route(/\/api\/koordinator\/dosen$/, (route) => route.fulfill({
+      json: mockDosenList.map((dosen) => ({ ...dosen, is_active: dosen.id === 10 ? 0 : 1 })),
+    }));
+
+    await page.goto('/dashboard/koordinator/approve-pembimbing');
+    await page.getByRole('button', { name: 'Assign' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('combobox', { name: 'Dosen Pembimbing', exact: true })).toHaveText(/Pilih Dosen/);
+    await expect(dialog.getByRole('combobox', { name: 'Dosen Pembimbing Kedua', exact: true }))
+      .toHaveText('Pilih pembimbing kedua');
   });
 
   test('Koordinator pages: Table stackOnMobile with data-label, StatusBadge, Field bindings, and visible search labels', async ({ page }) => {
