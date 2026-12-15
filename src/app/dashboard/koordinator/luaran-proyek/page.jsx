@@ -75,7 +75,13 @@ export default function LuaranProyekPage() {
   const hasil = hasilPeriode?.id === jadwalId ? hasilPeriode : null;
   const selesai = (hasil?.luaran.data?.jadwal?.status || periode?.status) === 'completed';
   const luaran = hasil?.luaran.ok ? hasil.luaran.data?.daftar || [] : [];
-  const progres = hasil?.progres.ok ? hasil.progres.data?.daftar || [] : [];
+  const dataProgres = hasil?.progres.ok ? hasil.progres.data : null;
+  const perKelompok = (dataProgres?.jadwal?.track || NAMA_TRACK[periode?.semester] || '')
+    .toLowerCase().startsWith('proyek');
+  const individu = dataProgres?.daftar || [];
+  const progres = perKelompok
+    ? [...(dataProgres?.kelompok || []), ...individu.filter((row) => !row.kelompok_id)]
+    : individu;
   const bisaUbah = Boolean(periode && hasil?.luaran.ok && !selesai && !aksi);
 
   const muatUlang = () => setVersi((nilai) => nilai + 1);
@@ -427,7 +433,7 @@ export default function LuaranProyekPage() {
 
       <Card variant="muted">
         <CardHeader>
-          <CardTitle className="text-base text-[var(--text-strong)]">Progres pemenuhan per mahasiswa</CardTitle>
+          <CardTitle className="text-base text-[var(--text-strong)]">{perKelompok ? 'Progres pemenuhan per kelompok' : 'Progres pemenuhan per mahasiswa'}</CardTitle>
           <CardDescription className="text-[var(--text-muted)]">
             Koordinator memantau; persetujuan tetap dilakukan dosen pembimbing.
           </CardDescription>
@@ -440,28 +446,35 @@ export default function LuaranProyekPage() {
           ) : progres.length === 0 ? (
             <EmptyState
               icon={ClipboardList}
-              title={periode ? "Belum ada mahasiswa pada periode ini" : "Pilih periode untuk melihat progres"}
-              description="Daftar progres muncul setelah mahasiswa terdaftar pada periode proyek."
+              title={periode ? 'Belum ada data progres pada periode ini' : 'Pilih periode untuk melihat progres'}
+              description="Progres muncul setelah mahasiswa terdaftar pada periode ini."
             />
           ) : (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Mahasiswa</TableHead>
-                    <TableHead>Kelompok</TableHead>
+                    <TableHead>{perKelompok ? 'Kelompok / Anggota' : 'Mahasiswa'}</TableHead>
                     <TableHead>Wajib disetujui</TableHead>
                     <TableHead>Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {progres.map((row) => (
-                    <TableRow key={row.enrollment_id}>
-                      <TableCell className="min-w-0">
-                        <p className="text-sm font-medium text-[var(--text-strong)]">{row.mahasiswa_nama}</p>
-                        <p className="text-xs text-[var(--text-muted)] font-mono">{row.npm}</p>
+                    <TableRow key={row.anggota ? row.kelompok_id : row.enrollment_id}>
+                      <TableCell className="min-w-0 whitespace-normal">
+                        <p className="text-sm font-medium text-[var(--text-strong)]">
+                          {row.anggota ? row.kelompok_nama || 'Kelompok Proyek' : row.mahasiswa_nama}
+                        </p>
+                        <p className="text-xs text-[var(--text-muted)]">
+                          {row.anggota
+                            ? row.anggota.map(({ nama, npm }) => `${nama} (${npm})`).join(' · ')
+                            : row.npm}
+                        </p>
+                        {perKelompok && !row.anggota && (
+                          <p className="text-xs text-[var(--text-muted)]">Belum masuk kelompok</p>
+                        )}
                       </TableCell>
-                      <TableCell className="text-sm text-[var(--text-body)]">{row.kelompok_nama || '-'}</TableCell>
                       <TableCell className="text-sm font-mono tabular-nums text-[var(--text-body)]">
                         {row.wajib_disetujui} / {row.total_wajib}
                       </TableCell>

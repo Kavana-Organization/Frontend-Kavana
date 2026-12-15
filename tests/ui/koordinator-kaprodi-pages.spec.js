@@ -422,6 +422,39 @@ test.describe('Task 14 — Koordinator & Kaprodi Pages Redesign', () => {
     await expect(page.getByLabel('Nama luaran')).toHaveValue('');
   });
 
+  test('Progres luaran uses one row per project group and one per internship student', async ({ page }) => {
+    await setupMockRole(page, 'koordinator');
+    const daftar = [
+      { enrollment_id: 'ENR1', kelompok_id: 'KLP1', mahasiswa_nama: 'Aulia', npm: '101', wajib_disetujui: 2, total_wajib: 3 },
+      { enrollment_id: 'ENR2', kelompok_id: 'KLP1', mahasiswa_nama: 'Bagas', npm: '102', wajib_disetujui: 2, total_wajib: 3 },
+    ];
+    await page.route(/\/api\/koordinator\/luaran\/progres\?jadwal_id=/, (route) => {
+      const proyek = new URL(route.request().url()).searchParams.get('jadwal_id') === '1';
+      return route.fulfill({ json: {
+        jadwal: { track: proyek ? 'proyek2' : 'internship1' },
+        daftar,
+        kelompok: proyek ? [{
+          kelompok_id: 'KLP1', kelompok_nama: 'Kelompok Satu',
+          anggota: daftar.map(({ mahasiswa_nama: nama, npm }) => ({ nama, npm })),
+          wajib_disetujui: 1, total_wajib: 3, lengkap: false,
+        }] : [],
+      } });
+    });
+
+    await page.goto('/dashboard/koordinator/luaran-proyek');
+    await expect(page.getByText('Progres pemenuhan per kelompok')).toBeVisible();
+    const group = page.getByRole('row').filter({ hasText: 'Kelompok Satu' });
+    await expect(group).toHaveCount(1);
+    await expect(group).toContainText('Aulia (101) · Bagas (102)');
+    await expect(group).toContainText('1 / 3');
+    await expect(page.getByRole('row').filter({ hasText: /Aulia|Bagas/ })).toHaveCount(1);
+
+    await page.getByLabel('Periode', { exact: true }).selectOption('2');
+    await expect(page.getByText('Progres pemenuhan per mahasiswa')).toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: /Aulia|Bagas/ })).toHaveCount(2);
+    await expect(group).toHaveCount(0);
+  });
+
   test.setTimeout(60000);
   test.use({ navigationTimeout: 60000 });
 
