@@ -83,6 +83,7 @@ export const MENU_CONFIG = {
         { id: 'mahasiswa-bimbingan', label: 'Mahasiswa Bimbingan', icon: GraduationCap },
         { id: 'bimbingan-approve', label: 'Approve Bimbingan', icon: CheckCircle },
         { id: 'laporan-approve', label: 'Approve Laporan Sidang', icon: ClipboardCheck },
+        { id: 'luaran-approve', label: 'Persetujuan Luaran', icon: ClipboardCheck },
         { id: 'revisi-approve', label: 'Approve Revisi Sidang', icon: ClipboardCheck },
         { id: 'profile', label: 'Profil Saya', icon: User },
         { id: 'settings', label: 'Pengaturan', icon: Settings },

@@ -193,6 +193,26 @@ test.describe('Sidebar Component & Grouping (§5.1)', () => {
     await expect(sidebar.getByTestId('sidebar-group-periode-dan-proposal')).toHaveCount(0);
   });
 
+  for (const [role, groupId] of [['dosen', 'bimbingan'], ['koordinator', 'dosen-pembimbing']]) {
+    test(`Persetujuan Luaran tersedia di sidebar ${role}`, async ({ page, isMobile }) => {
+      await setupMockDashboard(page, { role });
+      await page.route(/\/api\/dosen\/luaran$/, (route) => route.fulfill({ json: {
+        daftar: [{ id: 'SUB1', status: 'submitted', luaran_nama: 'Poster Proyek', mahasiswa_nama: 'Mahasiswa Uji' }],
+        ringkasan: { total: 1, menunggu: 1 },
+      } }));
+      await page.goto(`/dashboard/${role}`);
+      const sidebar = await getSidebarScope(page, isMobile);
+      const group = sidebar.getByTestId(`sidebar-group-${groupId}`);
+      await expect(group).toHaveAttribute('aria-expanded', 'true');
+      const link = sidebar.getByTestId('sidebar-link-luaran-approve');
+      await expect(link).toHaveAttribute('href', `/dashboard/${role}/luaran-approve`);
+      await link.click();
+      await expect(page).toHaveURL(new RegExp(`/dashboard/${role}/luaran-approve$`));
+      await expect(page.getByRole('heading', { name: 'Persetujuan Luaran' })).toBeVisible();
+      await expect(page.getByText('Poster Proyek', { exact: true })).toBeVisible();
+    });
+  }
+
   test('Kaprodi multi-role menampilkan Luaran di grup utama tanpa heading ganda', async ({ page, isMobile }) => {
     await setupMockDashboard(page, {
       role: 'kaprodi',
@@ -216,6 +236,7 @@ test.describe('Sidebar Component & Grouping (§5.1)', () => {
 
     await luaran.click();
     await expect(page).toHaveURL(/dashboard\/koordinator\/luaran-proyek$/);
+    if (isMobile) await expect(sidebar).toBeHidden();
     const afterNavigation = await getSidebarScope(page, isMobile);
     await expect(afterNavigation.getByTestId('sidebar-group-periode-dan-proposal')).toHaveCount(1);
     await expect(afterNavigation.getByTestId('sidebar-link-luaran-proyek')).toHaveAttribute('aria-current', 'page');
