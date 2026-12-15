@@ -374,3 +374,50 @@ export function groupMenu(role, items, opts = {}) {
 
   return { standalone, groups };
 }
+
+
+/**
+ * Gabungkan akses beberapa peran ke navigasi utama tanpa menyalin menu.
+ * Setiap tautan tetap mengarah ke ruang kerja yang menyediakan halamannya.
+ */
+export function groupSidebarMenu(roles, { hasKoordinatorRole = false } = {}) {
+  const [primaryRole] = roles;
+  const primaryGroups = GROUP_DEFS[primaryRole]?.groups || [];
+  const standalone = [];
+  const groupsById = new Map();
+  const seen = new Set();
+
+  for (const role of roles) {
+    const hideIds = role === 'kaprodi' && !hasKoordinatorRole ? KAPRODI_KOORDINATOR_MENU_IDS : undefined;
+    const menu = groupMenu(role, undefined, { hideIds });
+    if (role === primaryRole) {
+      for (const item of menu.standalone) {
+        seen.add(item.id);
+        standalone.push({ ...item, role });
+      }
+    }
+
+    for (const group of menu.groups) {
+      for (const item of group.items) {
+        if (seen.has(item.id) || (primaryRole === 'kaprodi' && !hasKoordinatorRole
+          && role === 'koordinator' && KAPRODI_KOORDINATOR_MENU_IDS.has(item.id))) continue;
+        seen.add(item.id);
+
+        const target = primaryGroups.find((definition) => definition.ids.includes(item.id)) || group;
+        if (!groupsById.has(target.id)) {
+          groupsById.set(target.id, { ...target, items: [] });
+        }
+        groupsById.get(target.id).items.push({
+          ...item,
+          role,
+          label: target.labelOverrides?.[item.id] || item.label,
+        });
+      }
+    }
+  }
+
+  const order = primaryGroups.map(({ id }) => id).filter((id) => id !== 'akun');
+  const extra = [...groupsById.keys()].filter((id) => id !== 'akun' && !order.includes(id));
+  const groups = [...order, ...extra, 'akun'].map((id) => groupsById.get(id)).filter(Boolean);
+  return { standalone, groups };
+}

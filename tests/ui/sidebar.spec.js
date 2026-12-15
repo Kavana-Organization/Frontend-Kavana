@@ -31,21 +31,14 @@ async function setupMockDashboard(page, {
       });
     }
     if (url.includes('/api/kaprodi/profile')) {
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          ok: true,
-          data: {
-            id: 1,
-            nama: 'Dr. Kaprodi TI',
-            email: 'kaprodi@ulbi.ac.id',
-            role: 'kaprodi',
-            roles,
-            is_koordinator,
-          },
-        }),
-      });
+      return route.fulfill({ json: {
+        id: 1,
+        nama: 'Dr. Kaprodi TI',
+        email: 'kaprodi@ulbi.ac.id',
+        role: 'kaprodi',
+        roles,
+        is_koordinator,
+      } });
     }
     if (url.includes('/api/notifications/stats') || url.includes('/api/notifications')) {
       return route.fulfill({
@@ -191,32 +184,41 @@ test.describe('Sidebar Component & Grouping (§5.1)', () => {
     await expect(persiapanHeader).toHaveAttribute('aria-expanded', 'true');
   });
 
-  test('4. Kaprodi without Koordinator privilege shows no Otoritas Koordinator group header', async ({ page, isMobile }) => {
+  test('Kaprodi tanpa penugasan koordinator tidak melihat menu Periode dan Proposal', async ({ page, isMobile }) => {
+    await setupMockDashboard(page, { role: 'kaprodi' });
+    await page.goto('/dashboard/kaprodi');
+    const sidebar = await getSidebarScope(page, isMobile);
+    await expect(sidebar.getByTestId('sidebar-group-mahasiswa')).toBeVisible();
+    await expect(sidebar.getByTestId('sidebar-group-persetujuan')).toBeVisible();
+    await expect(sidebar.getByTestId('sidebar-group-periode-dan-proposal')).toHaveCount(0);
+  });
+
+  test('Kaprodi multi-role menampilkan Luaran di grup utama tanpa heading ganda', async ({ page, isMobile }) => {
     await setupMockDashboard(page, {
       role: 'kaprodi',
-      roles: ['kaprodi'],
-      is_koordinator: false,
+      roles: ['kaprodi', 'dosen', 'koordinator'],
+      is_koordinator: true,
     });
     await page.goto('/dashboard/kaprodi');
+    const sidebar = await getSidebarScope(page, isMobile);
 
-    if (isMobile) {
-      const sidebar = await getSidebarScope(page, true);
-      await expect(sidebar.locator('[data-testid="sidebar-group-manajemen-prodi"]')).toBeVisible();
-      await expect(sidebar.locator('[data-testid="sidebar-group-dosen-pembimbing"]')).toBeVisible();
-      await expect(sidebar.locator('[data-testid="sidebar-group-akun"]')).toBeVisible();
-      await expect(sidebar.locator('[data-testid="sidebar-group-otoritas-koordinator"]')).toHaveCount(0);
-    } else {
-      const sidebar = page.locator('aside');
-      await expect(sidebar.locator('[data-testid="sidebar-group-manajemen-prodi"]')).toBeVisible();
-      await expect(sidebar.locator('[data-testid="sidebar-group-dosen-pembimbing"]')).toBeVisible();
-      await expect(sidebar.locator('[data-testid="sidebar-group-akun"]')).toBeVisible();
-      await expect(sidebar.locator('[data-testid="sidebar-group-otoritas-koordinator"]')).toHaveCount(0);
+    const periode = sidebar.getByTestId('sidebar-group-periode-dan-proposal');
+    await expect(periode).toHaveCount(1);
+    await expect(sidebar.getByText(/peran tambahan/i)).toHaveCount(0);
+    await expect(sidebar.getByTestId('sidebar-link-dashboard')).toHaveCount(1);
+    const luaran = sidebar.getByTestId('sidebar-link-luaran-proyek');
+    if (await periode.getAttribute('aria-expanded') === 'false') await periode.click();
+    await expect(luaran).toHaveAttribute('href', '/dashboard/koordinator/luaran-proyek');
 
-      // Collapse rail mode
-      const toggle = sidebar.locator('[data-testid="sidebar-collapse-toggle"]');
-      await toggle.click();
-      await expect(sidebar.locator('[data-testid="sidebar-group-otoritas-koordinator"]')).toHaveCount(0);
-    }
+    const persetujuan = sidebar.getByTestId('sidebar-group-persetujuan');
+    if (await persetujuan.getAttribute('aria-expanded') === 'false') await persetujuan.click();
+    await expect(sidebar.getByTestId('sidebar-link-luaran-approve')).toHaveAttribute('href', '/dashboard/dosen/luaran-approve');
+
+    await luaran.click();
+    await expect(page).toHaveURL(/dashboard\/koordinator\/luaran-proyek$/);
+    const afterNavigation = await getSidebarScope(page, isMobile);
+    await expect(afterNavigation.getByTestId('sidebar-group-periode-dan-proposal')).toHaveCount(1);
+    await expect(afterNavigation.getByTestId('sidebar-link-luaran-proyek')).toHaveAttribute('aria-current', 'page');
   });
 
   test('5. Collapsed 64 px rail flyout opens and closes on Escape', async ({ page, isMobile }) => {

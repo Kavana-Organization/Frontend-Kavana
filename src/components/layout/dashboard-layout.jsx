@@ -206,7 +206,6 @@ function shouldDelayRealtimeRefresh() {
 
 function resolveAvailableRoles(currentRole, storeRoles, user) {
   const set = new Set();
-  if (currentRole) set.add(String(currentRole).toLowerCase());
   if (Array.isArray(storeRoles)) {
     storeRoles.forEach((r) => {
       if (r && ROLE_DASHBOARD_ROUTE[String(r).toLowerCase()]) {
@@ -226,6 +225,7 @@ function resolveAvailableRoles(currentRole, storeRoles, user) {
       if (clean && ROLE_DASHBOARD_ROUTE[clean]) set.add(clean);
     });
   }
+  if (currentRole) set.add(String(currentRole).toLowerCase());
   if (user?.is_koordinator && set.has('kaprodi')) {
     set.add('koordinator');
   }

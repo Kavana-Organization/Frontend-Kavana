@@ -8,7 +8,7 @@ import { LifeBuoy, LogOut, ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth-store';
 import { MENU_CONFIG, ROLE_LABEL, ROLE_DASHBOARD_ROUTE } from '@/lib/constants';
-import { groupMenu, KAPRODI_KOORDINATOR_MENU_IDS } from '@/lib/menu-groups';
+import { groupSidebarMenu } from '@/lib/menu-groups';
 import { kaprodiAPI } from '@/lib/api';
 import { removeAcademicTitles } from '@/lib/validators';
 import { Button } from '@/components/ui/button';
@@ -192,15 +192,11 @@ export function useSidebarGroups(role, groups = [], activeHref = '') {
   return { openIds, onToggle: handleToggle };
 }
 
-// Menu satu peran. Dipisah dari SidebarContent supaya sidebar dapat menampilkan
-// menu beberapa peran sekaligus (mis. kaprodi yang juga dosen pembimbing).
-function RoleMenuSection({
+function SidebarMenu({
   role,
   activeRole,
   standalone = [],
   groups = [],
-  heading = null,
-  divider = false,
   collapsed = false,
   pathname = '',
   notificationStats = {},
@@ -214,31 +210,16 @@ function RoleMenuSection({
 
   const { openIds, onToggle: onToggleGroup } = useSidebarGroups(role, groups, activeHref);
 
-  const counts = role === activeRole ? notificationStats : {};
-
-  // Klik menu milik peran lain: peran aktif diganti lebih dulu, lalu navigasi
-  // diarahkan ke halaman tujuan. Tanpa ini, halaman tujuan bisa langsung
-  // mengembalikan pengguna ke dashboard peran sebelumnya.
   const handleItemClick = (event, item) => {
     onItemClick?.();
-    if (!activeRole || activeRole === role) return;
+    if (!item.role || item.role === activeRole || !onSwitchRole
+      || event?.ctrlKey || event?.metaKey || event?.shiftKey || event?.altKey) return;
     event?.preventDefault?.();
-    onSwitchRole?.(role, item?.href);
+    onSwitchRole(item.role, item.href);
   };
 
   return (
     <div className="space-y-1">
-      {heading && !collapsed && (
-        <>
-          {divider ? <div className="mx-1 mb-1 mt-3 h-px bg-[var(--line)]" /> : null}
-          <div className="px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            {heading}
-          </div>
-        </>
-      )}
-      {heading && collapsed ? <div className="mx-1 my-2 h-px bg-[var(--line)]" /> : null}
-      {divider && !collapsed ? <div className="mx-1 my-2 h-px bg-[var(--line)]" /> : null}
-
         {/* Primary Standalone Item (e.g. Dashboard) */}
         <div className="space-y-0.5">
           {standalone.map((item) => {
@@ -264,7 +245,7 @@ function RoleMenuSection({
                         )}
                       >
                         {Icon && <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} />}
-                        <SidebarNotificationBadge count={counts[item.href]} menuId={item.id} className="absolute -right-1 -top-1" />
+                        <SidebarNotificationBadge count={notificationStats[item.href]} menuId={item.id} className="absolute -right-1 -top-1" />
                       </Link>
                     </TooltipTrigger>
                     <TooltipContent
@@ -304,7 +285,7 @@ function RoleMenuSection({
                   />
                 )}
                 <span className="truncate flex-1">{item.label}</span>
-                <SidebarNotificationBadge count={counts[item.href]} menuId={item.id} />
+                <SidebarNotificationBadge count={notificationStats[item.href]} menuId={item.id} />
               </Link>
             );
           })}
@@ -325,8 +306,7 @@ function RoleMenuSection({
               onToggle={onToggleGroup}
               collapsed={collapsed}
               activeHref={activeHref}
-              notificationStats={counts}
-              onItemClick={() => onItemClick?.()}
+              notificationStats={notificationStats}
               onNavigate={handleItemClick}
             />
           ))}
@@ -361,12 +341,11 @@ export function SidebarContent({
 
       if (result.ok && result.data) {
         setUser(result.data);
-        const hasKoordinatorRole = resolveKaprodiHasKoordinatorRole(result.data);
-        setKaprodiRoleFromApi(hasKoordinatorRole ?? false);
+        setKaprodiRoleFromApi(resolveKaprodiHasKoordinatorRole(result.data));
         return;
       }
 
-      setKaprodiRoleFromApi(false);
+      setKaprodiRoleFromApi(null);
     };
 
     loadKaprodiProfile();
@@ -376,10 +355,8 @@ export function SidebarContent({
     };
   }, [role, setUser]);
 
-  const hasKoordinatorRole =
-    role !== 'kaprodi'
-      ? true
-      : (kaprodiRoleFromApi ?? kaprodiRoleFromStore ?? false);
+  const hasKoordinatorRole = kaprodiRoleFromApi ?? kaprodiRoleFromStore
+    ?? parseRoles(roles).includes('koordinator');
 
   // Peran yang menunya ditampilkan. Satu peran → tampilan seperti sebelumnya.
   // Peran utama selalu di atas, peran tambahan menyusul dengan urutan tetap.
@@ -412,62 +389,17 @@ export function SidebarContent({
     };
 
     tambah(utama);
-    tambah(role);
     sumber.forEach(tambah);
+    tambah(role);
     return unik;
   }, [roles, role, primaryRole, hanyaPeranAktif]);
 
   const peranUtama = daftarRole[0] || null;
 
-  // Tiap peran dirender sebagai satu bagian. Halaman dashboard hanya muncul di
-  // bagian peran utama: peran tambahan dipakai untuk fitur tambahannya, jadi
-  // bagian yang tidak menambah apa pun tidak ditampilkan sama sekali.
-  const bagian = useMemo(() => {
-    const sudahAda = new Set();
-    const belumTampil = (item) => {
-      if (!item?.id || !item?.href || sudahAda.has(item.id)) return false;
-      sudahAda.add(item.id);
-      return true;
-    };
-
-    return daftarRole
-      .map((r, urutan) => {
-        const hideIds =
-          r === 'kaprodi' && !hasKoordinatorRole
-            ? KAPRODI_KOORDINATOR_MENU_IDS
-            : undefined;
-        const struktur = groupMenu(r, MENU_CONFIG[r] || [], { hideIds });
-        const utama = urutan === 0;
-
-        const standalone = struktur.standalone
-          .filter((item) => (utama || item.id !== 'dashboard') && belumTampil(item));
-
-        const groups = struktur.groups
-          .map((group) => ({
-            ...group,
-            items: (group.items || []).filter(belumTampil),
-          }))
-          .filter((group) => group.items.length > 0);
-
-        return { role: r, utama, standalone, groups };
-      })
-      .map((sec, _urutan, semua) => {
-        // Peran tambahan yang tidak menambah menu apa pun tidak perlu tampil —
-        // inilah yang dulu memunculkan bagian berisi satu "Dashboard" saja.
-        if (!sec.utama && sec.standalone.length === 0 && sec.groups.length === 0) return null;
-
-        const banyakBagian = semua.filter(Boolean).length > 1;
-        return {
-          ...sec,
-          heading: banyakBagian
-            ? sec.utama
-              ? ROLE_LABEL[sec.role] || sec.role
-              : `${ROLE_LABEL[sec.role] || sec.role} · peran tambahan`
-            : null,
-        };
-      })
-      .filter(Boolean);
-  }, [daftarRole, hasKoordinatorRole]);
+  const menu = useMemo(
+    () => groupSidebarMenu(daftarRole, { hasKoordinatorRole }),
+    [daftarRole, hasKoordinatorRole]
+  );
 
   const normalizedName = removeAcademicTitles(user?.nama || 'User');
   const displayName = normalizedName.split(',')[0]?.trim() || normalizedName;
@@ -563,22 +495,17 @@ export function SidebarContent({
         onKeyDown={handleNavKeyDown}
         className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2.5 py-3"
       >
-        {bagian.map((sec) => (
-          <RoleMenuSection
-            key={sec.role}
-            role={sec.role}
-            activeRole={role}
-            standalone={sec.standalone}
-            groups={sec.groups}
-            heading={sec.heading}
-            divider={!sec.utama && Boolean(sec.heading)}
-            collapsed={collapsed}
-            pathname={pathname}
-            notificationStats={notificationStats}
-            onItemClick={onItemClick}
-            onSwitchRole={onSwitchRole}
-          />
-        ))}
+        <SidebarMenu
+          role={peranUtama}
+          activeRole={role}
+          standalone={menu.standalone}
+          groups={menu.groups}
+          collapsed={collapsed}
+          pathname={pathname}
+          notificationStats={notificationStats}
+          onItemClick={onItemClick}
+          onSwitchRole={onSwitchRole}
+        />
       </nav>
 
       {/* Footer: User Identity, Support, Logout, Collapse Toggle */}
