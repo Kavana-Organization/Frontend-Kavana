@@ -20,6 +20,7 @@ import { StatusBadge } from '@/components/shared/status-badge';
 import { LoadingState } from '@/components/shared/loading-state';
 import { EmptyState } from '@/components/shared/empty-state';
 import { useAuthStore } from '@/store/auth-store';
+import { ADMIN_WORKSPACE_ROLES } from '@/lib/constants';
 import { adminAPI } from '@/lib/api';
 
 function formatDateTime(value) {
@@ -81,7 +82,7 @@ export default function MonitoringSistemPage() {
 
   useEffect(() => {
     if (!role) return;
-    if (role !== 'admin') {
+    if (!ADMIN_WORKSPACE_ROLES.includes(role)) {
       router.replace(`/dashboard/${role}`);
       return;
     }

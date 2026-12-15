@@ -24,7 +24,7 @@ import { EmptyState } from '@/components/shared/empty-state';
 import { DashboardDialog } from '@/components/shared/dashboard-dialog';
 import { useAuthStore } from '@/store/auth-store';
 import { adminAPI } from '@/lib/api';
-import { TITLE_MAP } from '@/lib/constants';
+import { ADMIN_WORKSPACE_ROLES, TITLE_MAP } from '@/lib/constants';
 
 export default function KelolaDosenPage() {
   const router = useRouter();
@@ -39,7 +39,8 @@ export default function KelolaDosenPage() {
   const [savingEdit, setSavingEdit] = useState(false);
 
   useEffect(() => {
-    if (role && role !== 'admin') {
+    if (!role) return;
+    if (!ADMIN_WORKSPACE_ROLES.includes(role)) {
       router.replace(`/dashboard/${role}`);
       return;
     }

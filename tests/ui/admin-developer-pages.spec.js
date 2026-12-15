@@ -238,6 +238,10 @@ async function setupMockRole(
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) });
     }
 
+    if (url.includes('/api/support/tickets')) {
+      return route.fulfill({ json: { tickets: [], hasMore: false } });
+    }
+
     // Admin endpoints
     if (url.includes('/api/admin/stats')) {
       return route.fulfill({
@@ -586,6 +590,34 @@ test.describe('Task 15 — Admin & Developer Pages Redesign', () => {
     await page.goto('/dashboard/developer/audit-logs');
     await waitForPageReady(page);
     await expect(page.locator('[data-slot="empty-state"]')).toBeVisible();
+  });
+
+  test('developer opens the shared administration pages without switching roles', async ({ page, isMobile }) => {
+    await setupMockRole(page, 'developer');
+    await page.goto('/dashboard/developer');
+    const sidebar = page.locator('nav[aria-label="Menu utama"]:visible');
+    const links = [
+      ['ringkasan-admin', '/dashboard/developer/ringkasan-admin', 'Ringkasan Admin'],
+      ['kelola-users', '/dashboard/developer/kelola-users', 'Kelola Users'],
+      ['kelola-dosen', '/dashboard/developer/kelola-dosen', 'Kelola Dosen'],
+      ['monitoring', '/dashboard/developer/monitoring', 'Monitoring Sistem'],
+      ['antrean-bantuan', '/dashboard/support/tickets', 'Antrean Bantuan'],
+    ];
+    for (const [id, path, heading] of links) {
+      if (isMobile) await page.getByRole('button', { name: 'Buka menu sidebar' }).click();
+      const group = sidebar.getByTestId('sidebar-group-administrasi');
+      await expect(group).toBeVisible();
+      if (await group.getAttribute('aria-expanded') === 'false') await group.click();
+      const link = sidebar.getByTestId(`sidebar-link-${id}`);
+      await expect(link).toHaveAttribute('href', path);
+      await link.click();
+      await expect(page).toHaveURL(new RegExp(`${path}$`));
+      await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+      if (id === 'ringkasan-admin') {
+        await expect(page.getByRole('link', { name: 'Impor mahasiswa' })).toHaveAttribute('href', '/dashboard/developer/kelola-users');
+      }
+    }
+    expect(await page.evaluate(() => sessionStorage.getItem('userRole'))).toBe('developer');
   });
 
   test('320 px zero horizontal overflow across all Admin and Developer routes', async ({ page }) => {

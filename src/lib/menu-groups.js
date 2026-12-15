@@ -239,6 +239,13 @@ export const GROUP_DEFS = {
     standalone: ['dashboard'],
     groups: [
       {
+        id: 'administrasi',
+        label: 'Administrasi',
+        ids: ['ringkasan-admin', 'kelola-users', 'kelola-dosen', 'antrean-bantuan', 'monitoring'],
+        defaultOpen: true,
+        pendingKeys: ['kelola-users', 'kelola-dosen', 'antrean-bantuan', 'monitoring'],
+      },
+      {
         id: 'observabilitas',
         label: 'Observabilitas',
         ids: ['health', 'audit-logs', 'auth-logs', 'auth-trackers'],

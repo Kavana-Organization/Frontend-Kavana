@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { ArrowRight, FileClock, KeyRound, PenLine, Upload, UserCog, Users } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -50,6 +51,8 @@ function Angka({ label, nilai }) {
 }
 
 export default function AdminDashboard() {
+  const developerWorkspace = usePathname().startsWith('/dashboard/developer/');
+  const basePath = developerWorkspace ? '/dashboard/developer' : '/dashboard/admin';
   const [memuat, setMemuat] = useState(true);
   const [galat, setGalat] = useState(null);
   const [stats, setStats] = useState(null);
@@ -83,7 +86,7 @@ export default function AdminDashboard() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Dashboard"
+        title={developerWorkspace ? 'Ringkasan Admin' : 'Dashboard'}
         subtitle={
           jumlahPerhatian > 0
             ? `${jumlahPerhatian} data akun perlu dibereskan.`
@@ -104,7 +107,7 @@ export default function AdminDashboard() {
             judul="Belum ganti sandi"
             jumlah={perhatian.mahasiswa_belum_ganti_sandi}
             keterangan="Akun mahasiswa masih memakai sandi awal"
-            href="/dashboard/admin/kelola-users"
+            href={`${basePath}/kelola-users`}
             ikon={KeyRound}
             penting
           />
@@ -112,7 +115,7 @@ export default function AdminDashboard() {
             judul="Identitas dosen belum lengkap"
             jumlah={perhatian.dosen_tanpa_tanda_tangan}
             keterangan="Kode dosen atau NIK kosong, tanda tangan tidak sah"
-            href="/dashboard/admin/kelola-dosen"
+            href={`${basePath}/kelola-dosen`}
             ikon={PenLine}
             penting
           />
@@ -120,7 +123,7 @@ export default function AdminDashboard() {
             judul="Angkatan belum diisi"
             jumlah={perhatian.mahasiswa_tanpa_angkatan}
             keterangan="Data mahasiswa tanpa angkatan"
-            href="/dashboard/admin/kelola-users"
+            href={`${basePath}/kelola-users`}
             ikon={Users}
             penting
           />
@@ -128,7 +131,7 @@ export default function AdminDashboard() {
             judul="Akun nonaktif"
             jumlah={perhatian.akun_nonaktif}
             keterangan="Mahasiswa dan dosen yang dinonaktifkan"
-            href="/dashboard/admin/kelola-users"
+            href={`${basePath}/kelola-users`}
             ikon={UserCog}
           />
         </CardContent>
@@ -164,19 +167,19 @@ export default function AdminDashboard() {
           </div>
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline" size="sm">
-              <Link href="/dashboard/admin/kelola-users">
+              <Link href={`${basePath}/kelola-users`}>
                 <Users className="h-3.5 w-3.5" />
                 <span>Kelola pengguna</span>
               </Link>
             </Button>
             <Button asChild variant="outline" size="sm">
-              <Link href="/dashboard/admin/kelola-dosen">
+              <Link href={`${basePath}/kelola-dosen`}>
                 <UserCog className="h-3.5 w-3.5" />
                 <span>Kelola dosen</span>
               </Link>
             </Button>
             <Button asChild size="sm">
-              <Link href="/dashboard/admin/kelola-users">
+              <Link href={`${basePath}/kelola-users`}>
                 <Upload className="h-3.5 w-3.5" />
                 <span>Impor mahasiswa</span>
                 <ArrowRight className="h-3.5 w-3.5" />

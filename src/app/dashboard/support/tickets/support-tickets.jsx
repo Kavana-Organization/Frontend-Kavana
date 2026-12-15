@@ -10,6 +10,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { supportAPI } from '@/lib/api';
+import { ADMIN_WORKSPACE_ROLES } from '@/lib/constants';
 import { toast } from '@/lib/alert';
 import { formatAcademicDate } from '@/lib/status-tone';
 import { useAuthStore } from '@/store/auth-store';
@@ -87,6 +88,7 @@ function TicketActions({ role, ticket, onChange }) {
     mutation.mutate({ action: form, isi: data.get('isi'), tujuan_peran: data.get('tujuan_peran') });
   }
 
+  const canClaim = ADMIN_WORKSPACE_ROLES.includes(role) && ticket.status === 'baru';
   const options = [
     ['balas', 'Balas mahasiswa'],
     ['teruskan', 'Teruskan'],
@@ -96,16 +98,16 @@ function TicketActions({ role, ticket, onChange }) {
   return (
     <div className="space-y-3 border-t border-[var(--line)] pt-4">
       <div className="flex flex-wrap gap-2">
-        {role === 'admin' && ticket.status === 'baru' && (
+        {canClaim && (
           <Button disabled={mutation.isPending} onClick={() => mutation.mutate({ action: 'ambil' })}>Ambil laporan</Button>
         )}
-        {role === 'admin' && ticket.bisa_menangani && options.map(([action, label]) => (
+        {ticket.bisa_menangani && options.map(([action, label]) => (
           <Button key={action} variant={action === 'balas' ? 'default' : 'outline'} disabled={mutation.isPending} onClick={() => setForm(action)}>
             {label}
           </Button>
         ))}
-        {role !== 'admin' && (
-          <Button disabled={mutation.isPending} onClick={() => setForm('catatan_internal')}>Balas staf prodi</Button>
+        {ticket.tujuan_peran === role && (
+          <Button disabled={mutation.isPending} onClick={() => setForm('catatan_internal')}>Kirim catatan internal</Button>
         )}
       </div>
       {form && (
@@ -231,6 +233,7 @@ export default function SupportTickets() {
               <option value="aktif">Aktif</option>
               <option value="selesai">Selesai</option>
               <option value="semua">Semua</option>
+              {role === 'developer' && <option value="diteruskan_ke_teknis">Diteruskan ke tim teknis</option>}
             </select>
           </Field>
           {list.isPending && <p role="status" className={MUTED}>Memuat daftar…</p>}

@@ -81,27 +81,29 @@ test('mahasiswa submits a ticket from Pusat Bantuan and sees the detail', async 
   await expect(detail.getByRole('button', { name: 'Ambil laporan' })).toHaveCount(0);
 });
 
-test('staf claims, replies, forwards and closes from Antrean Bantuan', async ({ page }) => {
-  await setup(page, 'admin', buildTicket());
-  await page.goto(pageUrl);
-  await page.getByRole('link', { name: /Kendala proposal/ }).click();
-  const detail = page.getByRole('region', { name: 'Detail laporan' });
-  await detail.getByRole('button', { name: 'Ambil laporan' }).click();
-  await expect(detail.getByText('Laporan diambil · Staf prodi')).toBeVisible();
+for (const [role, label] of [['admin', 'Staf prodi'], ['developer', 'Tim teknis']]) {
+  test(`${role} claims, replies, forwards and closes from Antrean Bantuan`, async ({ page }) => {
+    await setup(page, role, buildTicket());
+    await page.goto(pageUrl);
+    await page.getByRole('link', { name: /Kendala proposal/ }).click();
+    const detail = page.getByRole('region', { name: 'Detail laporan' });
+    await detail.getByRole('button', { name: 'Ambil laporan' }).click();
+    await expect(detail.getByText(`Laporan diambil · ${label}`)).toBeVisible();
 
-  await detail.getByRole('button', { name: 'Balas mahasiswa' }).click();
-  await detail.getByLabel('Balasan untuk mahasiswa').fill('Sedang diperiksa.');
-  await detail.getByRole('button', { name: 'Kirim', exact: true }).click();
-  await expect(detail.getByText('Sedang diperiksa.')).toBeVisible();
+    await detail.getByRole('button', { name: 'Balas mahasiswa' }).click();
+    await detail.getByLabel('Balasan untuk mahasiswa').fill('Sedang diperiksa.');
+    await detail.getByRole('button', { name: 'Kirim', exact: true }).click();
+    await expect(detail.getByText('Sedang diperiksa.')).toBeVisible();
 
-  await detail.getByRole('button', { name: 'Teruskan', exact: true }).click();
-  await detail.getByLabel('Teruskan kepada').selectOption('kaprodi');
-  await detail.getByLabel('Catatan internal').fill('Periksa periode.');
-  await detail.getByRole('button', { name: 'Kirim', exact: true }).click();
-  await expect(detail.getByText('Diteruskan ke Kepala Prodi')).toBeVisible();
+    await detail.getByRole('button', { name: 'Teruskan', exact: true }).click();
+    await detail.getByLabel('Teruskan kepada').selectOption('kaprodi');
+    await detail.getByLabel('Catatan internal').fill('Periksa periode.');
+    await detail.getByRole('button', { name: 'Kirim', exact: true }).click();
+    await expect(detail.getByText('Diteruskan ke Kepala Prodi')).toBeVisible();
 
-  await detail.getByRole('button', { name: 'Tandai selesai' }).click();
-  await detail.getByRole('button', { name: 'Konfirmasi selesai' }).click();
-  await expect(detail.getByText('Laporan ditandai selesai · Staf prodi')).toBeVisible();
-  await expect(detail.getByRole('button', { name: 'Balas mahasiswa' })).toHaveCount(0);
-});
+    await detail.getByRole('button', { name: 'Tandai selesai' }).click();
+    await detail.getByRole('button', { name: 'Konfirmasi selesai' }).click();
+    await expect(detail.getByText(`Laporan ditandai selesai · ${label}`)).toBeVisible();
+    await expect(detail.getByRole('button', { name: 'Balas mahasiswa' })).toHaveCount(0);
+  });
+}

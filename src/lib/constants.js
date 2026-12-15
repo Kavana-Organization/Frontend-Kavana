@@ -28,6 +28,8 @@ import {
     Globe2,
 } from 'lucide-react';
 
+export const ADMIN_WORKSPACE_ROLES = ['admin', 'developer'];
+
 // ---------- MENU CONFIG ----------
 
 export const MENU_CONFIG = {
@@ -117,6 +119,11 @@ export const MENU_CONFIG = {
     ],
     developer: [
         { id: 'dashboard', label: 'Developer Center', icon: Code2 },
+        { id: 'ringkasan-admin', label: 'Ringkasan Admin', icon: LayoutDashboard },
+        { id: 'kelola-users', label: 'Kelola Users', icon: Shield },
+        { id: 'kelola-dosen', label: 'Kelola Dosen', icon: UserCog },
+        { id: 'antrean-bantuan', label: 'Antrean Bantuan', icon: MessageSquare },
+        { id: 'monitoring', label: 'Monitoring Sistem', icon: Activity },
         { id: 'health', label: 'System Health', icon: Server },
         { id: 'audit-logs', label: 'Audit Logs', icon: Activity },
         { id: 'auth-logs', label: 'Auth Logs', icon: Shield },
@@ -145,6 +152,7 @@ export const ROLE_LABEL = {
 // ---------- TITLE MAP ----------
 
 export const TITLE_MAP = {
+    'ringkasan-admin': 'Ringkasan Admin',
     dashboard: 'Ringkasan Kegiatan',
     track: 'Proyek & Internship',
     bimbingan: 'Bimbingan Online',

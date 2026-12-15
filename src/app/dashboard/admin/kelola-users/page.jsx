@@ -51,7 +51,7 @@ import { EmptyState } from '@/components/shared/empty-state';
 import { ConfirmActionDialog } from '@/components/shared/confirm-action-dialog';
 import { useAuthStore } from '@/store/auth-store';
 import { adminAPI, apiRequest } from '@/lib/api';
-import { TITLE_MAP } from '@/lib/constants';
+import { ADMIN_WORKSPACE_ROLES, TITLE_MAP } from '@/lib/constants';
 import { isActiveFlag } from '@/lib/utils';
 import { AddMahasiswaDialog } from './add-mahasiswa-dialog';
 import { ImportMahasiswaDialog } from './import-mahasiswa-dialog';
@@ -144,7 +144,7 @@ export default function KelolaUsersPage() {
 
   useEffect(() => {
     if (!role) return;
-    if (role !== 'admin') {
+    if (!ADMIN_WORKSPACE_ROLES.includes(role)) {
       router.replace(`/dashboard/${role}`);
       return;
     }
