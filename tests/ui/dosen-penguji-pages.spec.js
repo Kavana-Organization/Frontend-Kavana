@@ -497,7 +497,8 @@ test.describe('Task 13 — Dosen & Penguji Pages Redesign', () => {
   });
 
   for (const scenario of [
-    {
+    ...['dosen', 'penguji'].map((role) => ({
+      role,
       page: 'luaran-approve',
       label: 'pengumpulan luaran',
       endpoint: /\/api\/dosen\/luaran\/submission\/\d+\/review$/,
@@ -507,7 +508,7 @@ test.describe('Task 13 — Dosen & Penguji Pages Redesign', () => {
       ],
       allowSelectAll: true,
       allowReject: true,
-    },
+    })),
     {
       page: 'laporan-approve',
       label: 'laporan sidang',
@@ -525,8 +526,9 @@ test.describe('Task 13 — Dosen & Penguji Pages Redesign', () => {
       allowReject: false,
     },
   ]) {
-    test(`bulk review: ${scenario.page}`, async ({ page }) => {
-      await setupMockRole(page);
+    const role = scenario.role || 'dosen';
+    test(`bulk review ${role}: ${scenario.page}`, async ({ page }) => {
+      await setupMockRole(page, role);
       await page.route(/\/api\/dosen\/luaran$/, (route) => route.fulfill({
         json: {
           daftar: [
@@ -545,7 +547,22 @@ test.describe('Task 13 — Dosen & Penguji Pages Redesign', () => {
         await route.fulfill({ json: { message: 'ok' } });
       });
 
-      await page.goto(`/dashboard/dosen/${scenario.page}`);
+      const path = `/dashboard/${role}/${scenario.page}`;
+      if (role === 'penguji') {
+        await page.goto('/dashboard/penguji');
+        const mobileMenu = page.getByRole('button', { name: 'Buka menu sidebar' });
+        if (await mobileMenu.isVisible()) await mobileMenu.click();
+        const sidebar = page.locator('nav[aria-label="Menu utama"]:visible');
+        const group = sidebar.getByTestId('sidebar-group-dosen-pembimbing');
+        await expect(group).toBeVisible();
+        if (await group.getAttribute('aria-expanded') === 'false') await group.click();
+        const link = sidebar.getByTestId('sidebar-link-luaran-approve');
+        await expect(link).toHaveAttribute('href', path);
+        await link.click();
+        await expect(page).toHaveURL(new RegExp(`${path}$`));
+      } else {
+        await page.goto(path);
+      }
       const checkboxes = page.getByRole('checkbox', { name: /^Pilih/ });
       await expect(checkboxes).toHaveCount(scenario.expected.length);
       const selectAll = page.getByRole('button', { name: /Pilih semua hasil filter/ });

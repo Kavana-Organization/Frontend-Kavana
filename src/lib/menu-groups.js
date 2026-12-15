@@ -203,9 +203,9 @@ export const GROUP_DEFS = {
       {
         id: 'dosen-pembimbing',
         label: 'Dosen Pembimbing',
-        ids: ['mahasiswa-bimbingan', 'bimbingan-approve', 'laporan-approve', 'revisi-approve'],
+        ids: ['mahasiswa-bimbingan', 'bimbingan-approve', 'laporan-approve', 'luaran-approve', 'revisi-approve'],
         defaultOpen: false,
-        pendingKeys: ['mahasiswa-bimbingan', 'bimbingan-approve', 'laporan-approve', 'revisi-approve'],
+        pendingKeys: ['mahasiswa-bimbingan', 'bimbingan-approve', 'laporan-approve', 'luaran-approve', 'revisi-approve'],
       },
       {
         id: 'akun',
