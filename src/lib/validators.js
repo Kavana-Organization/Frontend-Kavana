@@ -8,7 +8,8 @@ export function validateEmail(email) {
 // ---------------------------------------------------------------------------
 // Mahasiswa wajib memakai domain kampus yang ketat ini (exact match).
 // Domain kampus luas (ulbi.ac.id) dipakai dosen dan TIDAK berlaku di sini.
-const ALLOWED_REGISTER_DOMAINS = ['std.ulbi.ac.id'];
+const ALLOWED_REGISTER_DOMAINS = ['std.ulbi.ac.id', 'msstudent.ulbi.ac.id'];
+export const STUDENT_EMAIL_DOMAIN_LABEL = ALLOWED_REGISTER_DOMAINS.map((domain) => `@${domain}`).join(' atau ');
 
 const DISPOSABLE_DOMAINS = new Set([
     'mailinator.com', 'tempmail.com', 'temp-mail.org', 'throwaway.email',
@@ -76,7 +77,7 @@ export function validateRegisterEmail(email) {
     if (!ALLOWED_REGISTER_DOMAINS.includes(domainPart)) {
         return {
             valid: false,
-            error: `Email harus menggunakan domain @${ALLOWED_REGISTER_DOMAINS[0]}`,
+            error: `Email harus menggunakan domain ${STUDENT_EMAIL_DOMAIN_LABEL}`,
         };
     }
 

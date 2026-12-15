@@ -8,6 +8,7 @@
  * email wajib; angkatan, jalur, dan no_wa opsional.
  */
 import { MAHASISWA_HEADERS, parseCsv, parseMatrix } from './csv.js';
+import { STUDENT_EMAIL_DOMAIN_LABEL } from './validators.js';
 
 const LABEL_KOLOM = {
   npm: 'NPM',
@@ -22,7 +23,7 @@ const LEBAR_KOLOM = { npm: 16, nama: 32, email: 34, angkatan: 12, jalur: 12, no_
 
 const CONTOH_BARIS = [
   { npm: '714240001', nama: 'Contoh Nama Mahasiswa', email: 'contoh1@std.ulbi.ac.id', angkatan: '2024', jalur: 'regular', no_wa: '081200000001' },
-  { npm: '714240002', nama: 'Contoh Nama Lain', email: 'contoh2@std.ulbi.ac.id', angkatan: '2024', jalur: 'rpl', no_wa: '' },
+  { npm: '714240002', nama: 'Contoh Nama Lain', email: 'contoh2@msstudent.ulbi.ac.id', angkatan: '2024', jalur: 'rpl', no_wa: '' },
 ];
 
 async function muatXlsx() {
@@ -155,7 +156,7 @@ export async function downloadTemplateXlsx(namaBerkas = 'template-impor-mahasisw
     ['2. Kolom wajib: NPM, Nama, Email.'],
     ['3. Jalur diisi "regular" atau "rpl" (kosong dianggap regular).'],
     ['4. Angkatan berupa tahun, contoh 2024.'],
-    ['5. Email wajib memakai domain kampus (@std.ulbi.ac.id).'],
+    [`5. Email wajib memakai domain kampus ${STUDENT_EMAIL_DOMAIN_LABEL}.`],
     ['6. Hapus baris contoh sebelum menyimpan, maksimal 500 baris per impor.'],
     ['7. Simpan sebagai .xlsx lalu unggah pada dialog Impor Mahasiswa.'],
   ]);

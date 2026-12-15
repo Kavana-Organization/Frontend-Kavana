@@ -152,7 +152,7 @@ export function toCsv(headers, rows) {
 export function buildMahasiswaTemplate() {
   return toCsv(MAHASISWA_HEADERS, [
     { npm: '714240001', nama: 'Contoh Nama Mahasiswa', email: 'contoh1@std.ulbi.ac.id', angkatan: '2024', jalur: 'regular', no_wa: '081200000001' },
-    { npm: '714240002', nama: 'Contoh Nama Lain', email: 'contoh2@std.ulbi.ac.id', angkatan: '2024', jalur: 'rpl', no_wa: '' },
+    { npm: '714240002', nama: 'Contoh Nama Lain', email: 'contoh2@msstudent.ulbi.ac.id', angkatan: '2024', jalur: 'rpl', no_wa: '' },
   ]);
 }
 

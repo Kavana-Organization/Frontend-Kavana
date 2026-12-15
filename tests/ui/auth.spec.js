@@ -141,34 +141,46 @@ test.describe('Authentication UI', () => {
     }
   });
 
-  test('OTP inputs in register have name, aria-label, and autoComplete="one-time-code"', async ({ page }) => {
-    await page.route('**/api/auth/request-register-otp', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ ok: true, data: { expires_in: 300 } }),
+  for (const domain of ['std.ulbi.ac.id', 'msstudent.ulbi.ac.id']) {
+    test(`registration verifies an OTP for @${domain} with accessible inputs`, async ({ page }) => {
+      const email = `test@${domain}`;
+      await page.route('**/api/auth/request-register-otp', async (route) => {
+        expect(route.request().postDataJSON()).toMatchObject({ email });
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ok: true, data: { expires_in: 300 } }),
+        });
       });
+
+      await page.route('**/api/auth/verify-register-otp', async (route) => {
+        expect(route.request().postDataJSON()).toEqual({ email, otp: '123456' });
+        await route.fulfill({ json: { message: 'Registrasi berhasil!' } });
+      });
+
+      await page.goto('/register');
+      await page.getByLabel(/nama lengkap/i).fill('Test User');
+      await page.getByLabel(/^npm$/i).fill('1234567890');
+      // Select angkatan
+      await page.getByLabel(/angkatan/i).click();
+      await page.getByRole('option').first().click();
+      await page.getByLabel(/^email$/i).fill(email);
+      await page.getByLabel(/nomor whatsapp/i).fill('081234567890');
+      await page.getByLabel(/^password$/i).fill('Password123');
+      await page.getByLabel(/konfirmasi password/i).fill('Password123');
+      await page.locator('#terms').check();
+
+      await page.getByRole('button', { name: /daftar akun/i }).click();
+
+      for (let i = 0; i < 6; i++) {
+        const otpInput = page.locator(`input[name="otp-${i}"]`);
+        await expect(otpInput).toBeVisible();
+        await expect(otpInput).toHaveAttribute('aria-label', `Digit OTP ${i + 1}`);
+        await expect(otpInput).toHaveAttribute('autocomplete', 'one-time-code');
+        await otpInput.fill(String(i + 1));
+      }
+      await page.getByRole('button', { name: /verifikasi dan daftar/i }).click();
+      await expect(page.getByText(/akun mahasiswa berhasil diverifikasi/i)).toBeVisible();
     });
-
-    await page.goto('/register');
-    await page.getByLabel(/nama lengkap/i).fill('Test User');
-    await page.getByLabel(/^npm$/i).fill('1234567890');
-    // Select angkatan
-    await page.getByLabel(/angkatan/i).click();
-    await page.getByRole('option').first().click();
-    await page.getByLabel(/^email$/i).fill('test@std.ulbi.ac.id');
-    await page.getByLabel(/nomor whatsapp/i).fill('081234567890');
-    await page.getByLabel(/^password$/i).fill('Password123');
-    await page.getByLabel(/konfirmasi password/i).fill('Password123');
-    await page.locator('#terms').check();
-
-    await page.getByRole('button', { name: /daftar akun/i }).click();
-
-    for (let i = 0; i < 6; i++) {
-      const otpInput = page.locator(`input[name="otp-${i}"]`);
-      await expect(otpInput).toBeVisible();
-      await expect(otpInput).toHaveAttribute('aria-label', `Digit OTP ${i + 1}`);
-      await expect(otpInput).toHaveAttribute('autocomplete', 'one-time-code');
-    }
-  });
+  }
 });

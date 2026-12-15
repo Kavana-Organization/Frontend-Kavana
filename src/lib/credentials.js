@@ -5,23 +5,15 @@
  * di server (utils/passwordPolicy.js serta validateRegisterEmail).
  */
 
-export const STUDENT_EMAIL_DOMAIN = 'std.ulbi.ac.id';
+import { validateRegisterEmail } from './validators.js';
 
 /**
  * Periksa email mahasiswa: bentuknya valid dan domainnya wajib kampus.
  * @returns {{ ok: boolean, message: string }}
  */
 export function checkStudentEmail(email) {
-  const value = String(email || '').trim().toLowerCase();
-  if (!value) return { ok: false, message: 'Email wajib diisi' };
-
-  const match = /^[a-z0-9._-]+@([a-z0-9.-]+\.[a-z]{2,})$/.exec(value);
-  if (!match) return { ok: false, message: 'Format email tidak valid' };
-  if (match[1] !== STUDENT_EMAIL_DOMAIN) {
-    return { ok: false, message: `Email harus memakai domain @${STUDENT_EMAIL_DOMAIN}` };
-  }
-
-  return { ok: true, message: '' };
+  const { valid, error } = validateRegisterEmail(email);
+  return { ok: valid, message: error ?? '' };
 }
 
 /** Syarat password minimal untuk akun baru. */

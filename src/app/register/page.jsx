@@ -36,6 +36,7 @@ import {
 import { authAPI } from '@/lib/api';
 import { trackAuthEvent, trackAuthPageView } from '@/lib/auth-tracker';
 import {
+  STUDENT_EMAIL_DOMAIN_LABEL,
   validateRegisterEmail,
   validateNPM,
   validateWhatsApp,
@@ -549,11 +550,11 @@ export default function RegisterPage() {
                     </Field>
 
                     <div className="grid gap-4 sm:grid-cols-2">
-                      <Field id="email" label="Email" error={errors.email?.message}>
+                      <Field id="email" label="Email" hint={`Gunakan email kampus ${STUDENT_EMAIL_DOMAIN_LABEL}.`} error={errors.email?.message}>
                         <Input
                           id="email"
                           type="email"
-                          placeholder="nama@std.ulbi.ac.id"
+                          placeholder="nama@msstudent.ulbi.ac.id"
                           {...register('email')}
                           className={cn(authInputClass, errors.email && authInputErrorClass)}
                           autoComplete="email"

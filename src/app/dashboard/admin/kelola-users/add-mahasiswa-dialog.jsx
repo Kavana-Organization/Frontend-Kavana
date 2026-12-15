@@ -5,6 +5,7 @@ import { Check, X } from 'lucide-react';
 import { toast } from '@/lib/alert';
 import { apiRequest } from '@/lib/api';
 import { checkPassword, checkStudentEmail } from '@/lib/credentials';
+import { STUDENT_EMAIL_DOMAIN_LABEL } from '@/lib/validators';
 import { DashboardDialog } from '@/components/shared/dashboard-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -182,7 +183,7 @@ export function AddMahasiswaDialog({ open, onOpenChange, onCreated, angkatanOpti
         <Field
           label="Email"
           required
-          hint="Wajib memakai domain kampus std.ulbi.ac.id."
+          hint={`Wajib memakai email kampus ${STUDENT_EMAIL_DOMAIN_LABEL}.`}
           error={form.email && !emailCheck.ok ? emailCheck.message : undefined}
         >
           {(a11y) => (
@@ -191,7 +192,7 @@ export function AddMahasiswaDialog({ open, onOpenChange, onCreated, angkatanOpti
               type="email"
               value={form.email}
               onChange={update('email')}
-              placeholder="nama@std.ulbi.ac.id"
+              placeholder="nama@msstudent.ulbi.ac.id"
               autoComplete="off"
             />
           )}
