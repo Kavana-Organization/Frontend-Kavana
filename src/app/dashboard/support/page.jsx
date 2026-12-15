@@ -251,6 +251,13 @@ export default function SupportPage() {
         title="Pusat Bantuan"
         subtitle="Cari jawaban FAQ sesuai peran Anda atau hubungi kanal dukungan resmi."
       >
+        {['mahasiswa', 'admin', 'kaprodi', 'developer'].includes(role) && (
+          <Button asChild size="sm">
+            <Link href="/dashboard/support/tickets">
+              {role === 'mahasiswa' ? 'Laporan Bantuan Saya' : 'Antrean Bantuan'}
+            </Link>
+          </Button>
+        )}
         <Button asChild variant="outline" size="sm">
           <Link href="/dashboard/settings">
             <Settings className="h-4 w-4" aria-hidden="true" />

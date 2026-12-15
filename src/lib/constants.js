@@ -111,6 +111,7 @@ export const MENU_CONFIG = {
         { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
         { id: 'kelola-users', label: 'Kelola Users', icon: Shield },
         { id: 'kelola-dosen', label: 'Kelola Dosen', icon: UserCog },
+        { id: 'antrean-bantuan', label: 'Antrean Bantuan', icon: MessageSquare },
         { id: 'monitoring', label: 'Monitoring Sistem', icon: Activity },
         { id: 'settings', label: 'Pengaturan Sistem', icon: Settings },
     ],

@@ -27,6 +27,7 @@ export function getMenuHref(role, menuId) {
   }
   if (menuId === 'profile') return '/dashboard/profile';
   if (menuId === 'settings') return '/dashboard/settings';
+  if (menuId === 'antrean-bantuan') return '/dashboard/support/tickets';
   const rolePrefix = ROLE_DASHBOARD_ROUTE[role] || (role ? `/dashboard/${role}` : '/dashboard');
   return `${rolePrefix}/${menuId}`;
 }
@@ -216,7 +217,7 @@ export const GROUP_DEFS = {
     ],
   },
   admin: {
-    standalone: ['dashboard'],
+    standalone: ['dashboard', 'antrean-bantuan'],
     groups: [
       {
         id: 'pengguna',

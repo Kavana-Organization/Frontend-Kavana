@@ -17,13 +17,14 @@ import {
   Shield,
   LifeBuoy,
 } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/store/auth-store';
 import { DesktopSidebar, MobileSidebar } from '@/components/layout/sidebar';
 import { AuthGuard } from '@/components/auth/auth-guard';
 import { MENU_CONFIG, TITLE_MAP, ROLE_LABEL, ROLE_DASHBOARD_ROUTE } from '@/lib/constants';
 import { getMenuHref, getMenuLabel, KAPRODI_KOORDINATOR_MENU_IDS } from '@/lib/menu-groups';
 import { formatAcademicDate } from '@/lib/status-tone';
-import { API_BASE_URL, getToken, invalidateApiCache, notificationAPI } from '@/lib/api';
+import { API_BASE_URL, getToken, invalidateApiCache, notificationAPI, SUPPORT_TICKET_ENDPOINT } from '@/lib/api';
 import {
   subscribeRealtimeUpdates,
   subscribeServerRealtimeUpdates,
@@ -458,6 +459,8 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
     return () => window.clearTimeout(timer);
   }, [currentRole, loadNotifications]);
 
+  const queryClient = useQueryClient();
+
   useEffect(() => {
     if (!currentRole) return;
 
@@ -485,7 +488,10 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
       if (!prefixes || payloadTouchesPrefixes(payload, NOTIFICATION_PREFIXES)) {
         loadNotifications({ silent: true });
       }
-      if (prefixes?.every((prefix) => prefix.includes('/api/notifications'))) return;
+      if (payloadTouchesPrefixes(payload, [SUPPORT_TICKET_ENDPOINT])) {
+        void queryClient.invalidateQueries({ queryKey: ['support-tickets'] });
+      }
+      if (prefixes?.every((prefix) => prefix.includes('/api/notifications') || prefix.includes(SUPPORT_TICKET_ENDPOINT))) return;
 
       // Review pages reload in place so realtime updates preserve the active batch.
       if (/\/(validasi-proposal|bimbingan-approve|luaran-approve|laporan-approve|revisi-approve)\/?$/.test(window.location.pathname)) {
@@ -532,7 +538,7 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
       window.removeEventListener('focus', flushPending);
       document.removeEventListener('visibilitychange', flushPending);
     };
-  }, [currentRole, loadNotifications]);
+  }, [currentRole, loadNotifications, queryClient]);
 
   const notificationItems = notifications.map((item) => ({
     id: item.id,

@@ -751,6 +751,19 @@ export const adminAPI = {
 // NOTIFICATION API
 // ========================================
 
+export const SUPPORT_TICKET_ENDPOINT = '/api/support/tickets';
+
+export const supportAPI = {
+    list: (filter, page) => apiRequest(
+        `${SUPPORT_TICKET_ENDPOINT}?${new URLSearchParams({ filter, page })}`, { skipCache: true }
+    ),
+    detail: (id) => apiRequest(`${SUPPORT_TICKET_ENDPOINT}/${encodeURIComponent(id)}`, { skipCache: true }),
+    create: (body) => apiRequest(SUPPORT_TICKET_ENDPOINT, { method: 'POST', body: JSON.stringify(body) }),
+    act: (id, body) => apiRequest(`${SUPPORT_TICKET_ENDPOINT}/${encodeURIComponent(id)}/actions`, {
+        method: 'POST', body: JSON.stringify(body),
+    }),
+};
+
 export const notificationAPI = {
     getStats: async () => {
         const result = await apiRequest('/api/notifications/stats');
