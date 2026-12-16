@@ -327,6 +327,64 @@ test.describe('Task 12 — Mahasiswa Dashboard & Pages Redesign', () => {
     await expect(page.getByLabel('Link Laporan Sidang')).toBeVisible();
   });
 
+  test('Hasil Akhir uses project deliverable status after bimbingan passes', async ({ page }) => {
+    await setupMockMahasiswa(page);
+    const enrollment = { track: 'proyek3', status_proposal: 'approved' };
+    let statuses = ['submitted', 'submitted', 'submitted'];
+    await page.route(/\/api\/mahasiswa\/ringkasan$/, (route) => route.fulfill({ json: {
+      enrollment, bimbingan: { approved: 8, target: 8 },
+      syarat_sidang: { laporan: { ok: false, status: null } },
+    } }));
+    await page.route(/\/api\/mahasiswa\/luaran$/, (route) => route.fulfill({ json: {
+      laporan_dari_luaran: true, jadwal: { start_date: '2026-09-01' },
+      daftar: statuses.map((submission_status) => ({ wajib: true, submission_status })),
+    } }));
+    await page.route(/\/api\/mahasiswa\/sidang$/, (route) => route.fulfill({ json: [
+      { track: 'proyek3', tanggal: '2026-06-10', hasil_sidang: 'lulus' },
+    ] }));
+
+    await page.goto('/dashboard/mahasiswa/hasil');
+    await expect(page.getByRole('heading', { name: 'Luaran Wajib Menunggu Review' })).toBeVisible();
+    await expect(page.getByText('0/3 disetujui', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Buka Luaran Proyek' })).toHaveAttribute('href', '/dashboard/mahasiswa/luaran');
+
+    statuses = ['approved', 'submitted', null];
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Luaran Wajib Belum Lengkap' })).toBeVisible();
+    await expect(page.getByText('1/3 disetujui', { exact: true })).toBeVisible();
+    statuses = ['approved', 'approved', 'rejected'];
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Luaran Wajib Perlu Perbaikan' })).toBeVisible();
+    statuses = ['approved', 'approved', 'approved'];
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Menunggu Penjadwalan Sidang' })).toBeVisible();
+  });
+
+  test('Hasil Akhir shows the Internship report status and the latest sidang result', async ({ page }) => {
+    await setupMockMahasiswa(page);
+    let enrollment = { track: 'internship1', status_proposal: 'approved' };
+    let sidang = [];
+    await page.route(/\/api\/mahasiswa\/ringkasan$/, (route) => route.fulfill({ json: {
+      enrollment, bimbingan: { approved: 8, target: 8 },
+      syarat_sidang: { laporan: { ok: false, status: 'pending' } },
+    } }));
+    await page.route(/\/api\/mahasiswa\/luaran$/, (route) => route.fulfill({ json: {
+      laporan_dari_luaran: false, daftar: [],
+    } }));
+    await page.route(/\/api\/mahasiswa\/sidang$/, (route) => route.fulfill({ json: sidang }));
+
+    await page.goto('/dashboard/mahasiswa/hasil');
+    await expect(page.getByRole('heading', { name: 'Laporan Sidang Menunggu Review' })).toBeVisible();
+    enrollment = null;
+    sidang = [
+      { tanggal: '2026-06-10', hasil_sidang: 'lulus' },
+      { tanggal: '2026-12-10', hasil_sidang: 'lulus_revisi' },
+    ];
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Lulus dengan Revisi' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Lihat revisi sidang' })).toHaveAttribute('href', '/dashboard/mahasiswa/revisi-sidang');
+  });
+
   test('Mahasiswa dashboard: Langkah berikutnya is first block with single CTA', async ({ page }) => {
     await setupMockMahasiswa(page);
     await page.goto('/dashboard/mahasiswa');
