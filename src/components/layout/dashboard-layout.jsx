@@ -147,7 +147,8 @@ const NOTIFICATION_LABELS = {
 const NOTIFICATION_ROUTE_OVERRIDES = {
   mahasiswa: {
     'upload-proposal': 'proposal',
-    'upload-laporan-sidang': 'laporan',
+    'upload-laporan-sidang': 'luaran',
+    laporan: 'luaran',
     'bimbingan-online': 'bimbingan',
     'nilai-hasil-akhir': 'hasil',
     'proyek-internship': 'track',

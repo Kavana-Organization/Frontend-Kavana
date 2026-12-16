@@ -295,6 +295,38 @@ test.describe('Task 12 — Mahasiswa Dashboard & Pages Redesign', () => {
   test.setTimeout(60000);
   test.use({ navigationTimeout: 60000 });
 
+  test('legacy report URL redirects to Luaran Proyek and shows saved links without a duplicate form', async ({ page }) => {
+    await setupMockMahasiswa(page);
+    await page.route(/\/api\/mahasiswa\/laporan$/, (route) => route.fulfill({ json: mockLaporan }));
+    await page.route(/\/api\/mahasiswa\/luaran$/, (route) => route.fulfill({ json: {
+      enrollment: { id: 'ENR1', track: 'proyek3', kelompok_id: 'KLP1' },
+      jadwal: { nama: 'Proyek 3', semester: 5 },
+      laporan_dari_luaran: true,
+      daftar: [{ id: 'LUA1', nama: 'Laporan', jenis: 'file', wajib: true, submission_status: 'approved' }],
+    } }));
+
+    await page.goto('/dashboard/mahasiswa/laporan');
+    await expect(page).toHaveURL(/dashboard\/mahasiswa\/luaran$/);
+    await expect(page.getByRole('heading', { name: 'Luaran Proyek' })).toBeVisible();
+    await expect(page.getByTestId('luaran-berkas-LUA1')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Buka Laporan' })).toBeVisible();
+    await expect(page.getByLabel('Link Laporan Sidang')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Upload Laporan Sidang' })).toHaveCount(0);
+  });
+
+  test('Luaran Proyek shows the report form for a period without a required report deliverable', async ({ page }) => {
+    await setupMockMahasiswa(page);
+    await page.route(/\/api\/mahasiswa\/laporan$/, (route) => route.fulfill({ json: [] }));
+    await page.route(/\/api\/mahasiswa\/luaran$/, (route) => route.fulfill({ json: {
+      enrollment: { id: 'ENR1', track: 'internship1' }, jadwal: { nama: 'Internship', semester: 7 },
+      laporan_dari_luaran: false, daftar: [],
+    } }));
+
+    await page.goto('/dashboard/mahasiswa/luaran');
+    await expect(page.getByRole('heading', { name: 'Luaran Proyek' })).toBeVisible();
+    await expect(page.getByLabel('Link Laporan Sidang')).toBeVisible();
+  });
+
   test('Mahasiswa dashboard: Langkah berikutnya is first block with single CTA', async ({ page }) => {
     await setupMockMahasiswa(page);
     await page.goto('/dashboard/mahasiswa');

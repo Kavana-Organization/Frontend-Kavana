@@ -231,7 +231,7 @@ export default function MahasiswaDashboardPage() {
               ok={syarat.laporan.ok}
               judul={`Laporan sidang ${syarat.laporan.status || 'belum diunggah'}`}
               keterangan="Harus disetujui dosen sebelum sidang"
-              href="/dashboard/mahasiswa/laporan"
+              href="/dashboard/mahasiswa/luaran"
             />
             <BarisSyarat
               ok={syarat.luaran.ok}

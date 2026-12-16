@@ -64,7 +64,7 @@ export const GROUP_DEFS = {
       {
         id: 'bimbingan-dan-sidang',
         label: 'Bimbingan dan Sidang',
-        ids: ['bimbingan', 'laporan', 'luaran', 'hasil', 'revisi-sidang'],
+        ids: ['bimbingan', 'luaran', 'hasil', 'revisi-sidang'],
         defaultOpen: false,
         pendingKeys: [
           'bimbingan',

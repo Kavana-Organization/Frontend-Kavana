@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/shared/empty-state';
 import { apiRequest } from '@/lib/api';
 import { TITLE_MAP } from '@/lib/constants';
 import { toast } from '@/lib/alert';
+import BerkasSidang from './berkas-sidang';
 
 const LABEL_JENIS = {
   file: 'Berkas',
@@ -156,7 +157,7 @@ function SatuLuaran({ item, proyek, adaKelompok, onKirim }) {
 
 export default function LuaranMahasiswaPage() {
   const [memuat, setMemuat] = useState(true);
-  const [data, setData] = useState({ enrollment: null, jadwal: null, daftar: [] });
+  const [data, setData] = useState({ enrollment: null, jadwal: null, daftar: [], laporanDariLuaran: null });
 
   const judul = TITLE_MAP.luaran || 'Luaran Proyek';
 
@@ -171,6 +172,7 @@ export default function LuaranMahasiswaPage() {
       enrollment: res.data?.enrollment || null,
       jadwal: res.data?.jadwal || null,
       daftar: Array.isArray(res.data?.daftar) ? res.data.daftar : [],
+      laporanDariLuaran: res.data?.laporan_dari_luaran === true,
     });
     setMemuat(false);
   }, []);
@@ -213,7 +215,7 @@ export default function LuaranMahasiswaPage() {
     <div className="space-y-6">
       <PageHeader
         title={judul}
-        subtitle="Lengkapi luaran proyek pada periode Anda. Luaran wajib harus disetujui dosen pembimbing sebelum sidang dapat dijadwalkan."
+        subtitle="Kirim laporan sidang dan luaran periode Anda dari halaman ini. Dosen pembimbing meninjau luaran wajib sebelum sidang dapat dijadwalkan."
       />
 
       <Card variant="muted">
@@ -250,6 +252,10 @@ export default function LuaranMahasiswaPage() {
             />
           ))}
         </div>
+      )}
+
+      {!memuat && data.laporanDariLuaran !== null && (
+        <BerkasSidang arsipSaja={data.laporanDariLuaran} />
       )}
     </div>
   );
