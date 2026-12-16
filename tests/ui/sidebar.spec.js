@@ -196,9 +196,19 @@ test.describe('Sidebar Component & Grouping (§5.1)', () => {
   for (const [role, groupId] of [['dosen', 'bimbingan'], ['koordinator', 'dosen-pembimbing']]) {
     test(`Persetujuan Luaran tersedia di sidebar ${role}`, async ({ page, isMobile }) => {
       await setupMockDashboard(page, { role });
+      const proyek = { track: 'proyek3', jadwal_id: 'J3', kelompok_id: 'K1', kelompok_nama: 'Kelompok Uji' };
+      const internship = { track: 'internship1', jadwal_id: 'JI', mahasiswa_nama: 'Mahasiswa Internship' };
       await page.route(/\/api\/dosen\/luaran$/, (route) => route.fulfill({ json: {
-        daftar: [{ id: 'SUB1', status: 'submitted', luaran_nama: 'Laporan', track: 'proyek3', kelompok_nama: 'Kelompok Uji' }],
-        ringkasan: { total: 1, menunggu: 1 },
+        daftar: [
+          { ...proyek, id: 'SUB1', status: 'submitted', luaran_nama: 'Laporan', anggota_nama: ['Ani', 'Budi'] },
+          { ...proyek, id: 'SUB2', status: 'submitted', luaran_nama: 'Jurnal', anggota_nama: ['Budi', 'Ani'] },
+          { ...proyek, id: 'SUB3', status: 'submitted', luaran_nama: 'Aplikasi' },
+          { ...internship, id: 'SUB4', status: 'submitted', luaran_nama: 'Laporan magang', mahasiswa_id: 'M1', npm: '001' },
+          { ...internship, id: 'SUB5', status: 'submitted', luaran_nama: 'Logbook magang', mahasiswa_id: 'M1', npm: '001' },
+          { ...internship, id: 'SUB6', status: 'submitted', luaran_nama: 'Laporan magang', mahasiswa_id: 'M2', npm: '002' },
+          { ...proyek, id: 'SUB7', status: 'approved', luaran_nama: 'Laporan periode sebelumnya', jadwal_id: 'J2' },
+        ],
+        ringkasan: { total: 7, menunggu: 6 },
       } }));
       await page.route(/\/api\/dosen\/laporan$/, (route) => route.fulfill({ json: [
         { id: 'L1', status: 'pending', laporan_dari_luaran: 1, track: 'proyek3', kelompok_nama: 'Kelompok Uji' },
@@ -214,8 +224,18 @@ test.describe('Sidebar Component & Grouping (§5.1)', () => {
       await link.click();
       await expect(page).toHaveURL(new RegExp(`/dashboard/${role}/luaran-approve$`));
       await expect(page.getByRole('heading', { name: 'Persetujuan Luaran' })).toBeVisible();
-      await expect(page.getByText('Laporan', { exact: true })).toBeVisible();
-      await expect(page.getByText('Kelompok Uji', { exact: true })).toBeVisible();
+      const projectRow = page.locator('summary').filter({ hasText: 'Kelompok Uji' });
+      await expect(projectRow).toHaveCount(1);
+      await expect(projectRow).toContainText('3 luaran');
+      await expect(projectRow).toContainText('Ani, Budi');
+      await expect(page.locator('summary').filter({ hasText: 'Mahasiswa Internship' })).toHaveCount(2);
+      await expect(page.getByRole('heading', { name: 'Laporan', exact: true })).toHaveCount(0);
+      await projectRow.click();
+      await expect(page.getByRole('heading', { name: 'Laporan', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Jurnal', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Aplikasi', exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Semua (7)' }).click();
+      await expect(projectRow).toHaveCount(2);
       await page.getByRole('link', { name: 'Laporan Sidang Lama' }).click();
       await expect(page).toHaveURL(new RegExp(`/dashboard/${role}/laporan-approve$`));
       await expect(page.getByText('Arsip · Ditinjau di Luaran')).toBeVisible();

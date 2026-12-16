@@ -532,9 +532,9 @@ test.describe('Task 13 — Dosen & Penguji Pages Redesign', () => {
       await page.route(/\/api\/dosen\/luaran$/, (route) => route.fulfill({
         json: {
           daftar: [
-            { id: 501, status: 'submitted', luaran_nama: 'Poster', mahasiswa_nama: 'Aulia' },
-            { id: 502, status: 'submitted', luaran_nama: 'Video', mahasiswa_nama: 'Bagas' },
-            { id: 503, status: 'approved', luaran_nama: 'Artikel', mahasiswa_nama: 'Nadi' },
+            { id: 501, status: 'submitted', luaran_nama: 'Poster', track: 'proyek3', jadwal_id: 'J3', kelompok_id: 'K1', kelompok_nama: 'Tim Proyek', mahasiswa_nama: 'Aulia' },
+            { id: 502, status: 'submitted', luaran_nama: 'Video', track: 'proyek3', jadwal_id: 'J3', kelompok_id: 'K1', kelompok_nama: 'Tim Proyek', mahasiswa_nama: 'Bagas' },
+            { id: 503, status: 'approved', luaran_nama: 'Artikel', track: 'proyek3', jadwal_id: 'J3', kelompok_id: 'K1', kelompok_nama: 'Tim Proyek', mahasiswa_nama: 'Nadi' },
           ],
           ringkasan: { total: 3, menunggu: 2 },
         },
@@ -564,6 +564,13 @@ test.describe('Task 13 — Dosen & Penguji Pages Redesign', () => {
         await page.goto(path);
       }
       const checkboxes = page.getByRole('checkbox', { name: /^Pilih/ });
+      if (scenario.page === 'luaran-approve') {
+        await expect(checkboxes).toHaveCount(0);
+        await page.locator('summary').filter({ hasText: 'Tim Proyek' }).click();
+        await expect(page.getByRole('heading', { name: 'Artikel', exact: true })).toBeVisible();
+        await checkboxes.first().check();
+        await expect(page.getByText('1 dipilih', { exact: true })).toBeVisible();
+      }
       await expect(checkboxes).toHaveCount(scenario.expected.length);
       const selectAll = page.getByRole('button', { name: /Pilih semua hasil filter/ });
       if (scenario.allowSelectAll) {
