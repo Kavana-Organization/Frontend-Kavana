@@ -683,7 +683,7 @@ test.describe('Task 13 — Dosen & Penguji Pages Redesign', () => {
   test('Re-exported routes resolve page titles through TITLE_MAP and breadcrumb per role namespace', async ({ page }) => {
     const cases = [
       { role: 'koordinator', path: '/dashboard/koordinator/bimbingan-approve', expectedRole: 'Koordinator', expectedTitle: 'Approve Bimbingan' },
-      { role: 'kaprodi', path: '/dashboard/kaprodi/laporan-approve', expectedRole: 'Kepala Prodi', expectedTitle: 'Approve Laporan Sidang' },
+      { role: 'kaprodi', path: '/dashboard/kaprodi/laporan-approve', expectedRole: 'Kepala Prodi', expectedTitle: 'Laporan Sidang Lama' },
       { role: 'penguji', path: '/dashboard/penguji/mahasiswa-bimbingan', expectedRole: 'Dosen Penguji', expectedTitle: 'Mahasiswa Bimbingan' },
       { role: 'penguji', path: '/dashboard/penguji/revisi-approve', expectedRole: 'Dosen Penguji', expectedTitle: 'Approve Revisi Sidang' },
     ];

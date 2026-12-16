@@ -99,9 +99,9 @@ export const GROUP_DEFS = {
       {
         id: 'sidang',
         label: 'Sidang',
-        ids: ['laporan-approve', 'revisi-approve'],
+        ids: ['revisi-approve'],
         defaultOpen: false,
-        pendingKeys: ['laporan-approve', 'revisi-approve'],
+        pendingKeys: ['revisi-approve'],
       },
       {
         id: 'akun',
@@ -133,9 +133,9 @@ export const GROUP_DEFS = {
       {
         id: 'dosen-pembimbing',
         label: 'Dosen Pembimbing',
-        ids: ['mahasiswa-bimbingan', 'bimbingan-approve', 'laporan-approve', 'luaran-approve', 'revisi-approve'],
+        ids: ['mahasiswa-bimbingan', 'bimbingan-approve', 'luaran-approve', 'revisi-approve'],
         defaultOpen: true,
-        pendingKeys: ['mahasiswa-bimbingan', 'bimbingan-approve', 'laporan-approve', 'luaran-approve', 'revisi-approve'],
+        pendingKeys: ['mahasiswa-bimbingan', 'bimbingan-approve', 'luaran-approve', 'revisi-approve'],
       },
       {
         id: 'akun',
@@ -170,9 +170,9 @@ export const GROUP_DEFS = {
       {
         id: 'persetujuan',
         label: 'Persetujuan',
-        ids: ['mahasiswa-bimbingan', 'bimbingan-approve', 'laporan-approve', 'luaran-approve', 'revisi-approve'],
+        ids: ['mahasiswa-bimbingan', 'bimbingan-approve', 'luaran-approve', 'revisi-approve'],
         defaultOpen: false,
-        pendingKeys: ['mahasiswa-bimbingan', 'bimbingan-approve', 'laporan-approve', 'luaran-approve', 'revisi-approve'],
+        pendingKeys: ['mahasiswa-bimbingan', 'bimbingan-approve', 'luaran-approve', 'revisi-approve'],
       },
       {
         id: 'prodi-dan-dosen',
@@ -203,9 +203,9 @@ export const GROUP_DEFS = {
       {
         id: 'dosen-pembimbing',
         label: 'Dosen Pembimbing',
-        ids: ['mahasiswa-bimbingan', 'bimbingan-approve', 'laporan-approve', 'luaran-approve', 'revisi-approve'],
+        ids: ['mahasiswa-bimbingan', 'bimbingan-approve', 'luaran-approve', 'revisi-approve'],
         defaultOpen: false,
-        pendingKeys: ['mahasiswa-bimbingan', 'bimbingan-approve', 'laporan-approve', 'luaran-approve', 'revisi-approve'],
+        pendingKeys: ['mahasiswa-bimbingan', 'bimbingan-approve', 'luaran-approve', 'revisi-approve'],
       },
       {
         id: 'akun',

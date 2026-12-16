@@ -316,10 +316,10 @@ export default function MahasiswaBimbinganPage() {
                       </Link>
                     </Button>
                     <Button asChild variant="outline" size="sm" className="w-full justify-between">
-                      <Link href={`/dashboard/${roleNamespace}/laporan-approve`}>
+                      <Link href={`/dashboard/${roleNamespace}/luaran-approve`}>
                         <span className="flex items-center gap-2">
                           <FileText className="h-4 w-4" />
-                          <span>Tinjau Laporan Sidang</span>
+                          <span>Tinjau Laporan dan Luaran</span>
                         </span>
                         <ArrowRight className="h-4 w-4" />
                       </Link>

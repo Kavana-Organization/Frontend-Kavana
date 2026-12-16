@@ -23,7 +23,7 @@ const JENIS = {
     href: '/dashboard/dosen/bimbingan-approve',
   },
   laporan: {
-    label: 'Laporan sidang',
+    label: 'Laporan sidang lama',
     href: '/dashboard/dosen/laporan-approve',
   },
   luaran: {
@@ -125,13 +125,13 @@ export default function DosenDashboardPage() {
             ikon={ClipboardCheck}
           />
           <KartuAntrean
-            judul="Laporan"
+            judul="Laporan Lama"
             jumlah={Number(stats?.laporan_pending || 0)}
             href="/dashboard/dosen/laporan-approve"
             ikon={FileText}
           />
           <KartuAntrean
-            judul="Luaran"
+            judul="Persetujuan Luaran"
             jumlah={Number(stats?.luaran_pending || 0)}
             href="/dashboard/dosen/luaran-approve"
             ikon={PackageCheck}

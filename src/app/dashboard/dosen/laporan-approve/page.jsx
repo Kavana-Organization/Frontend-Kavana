@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { CheckCircle2, ExternalLink, Eye, FileText, XCircle } from 'lucide-react';
 import { toast } from '@/lib/alert';
@@ -36,7 +37,6 @@ import { EmptyState, ErrorState } from '@/components/shared/empty-state';
 import { formatAcademicDate } from '@/lib/status-tone';
 import { useAuthStore } from '@/store/auth-store';
 import { dosenAPI } from '@/lib/api';
-import { TITLE_MAP } from '@/lib/constants';
 import { BulkReviewControls, useBulkReview } from '@/components/shared/bulk-review';
 import { DashboardDialog } from '@/components/shared/dashboard-dialog';
 
@@ -64,6 +64,10 @@ function normalizeStatus(value) {
 
 function isReviewableStatus(value) {
   return REVIEWABLE_STATUSES.has(normalizeStatus(value));
+}
+
+function canReviewLaporan(item) {
+  return Boolean(item.id && !item.laporan_dari_luaran && isReviewableStatus(item.status));
 }
 
 function getLuaranLinks(value) {
@@ -118,12 +122,6 @@ export default function LaporanApprovePage() {
   const [catatan, setCatatan] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const pageTitle = useMemo(() => {
-    const segments = String(pathname || '').split('/').filter(Boolean);
-    const segment = segments[segments.length - 1];
-    return TITLE_MAP[segment] || TITLE_MAP['laporan-approve'] || 'Approve Laporan Sidang';
-  }, [pathname]);
-
   useEffect(() => {
     if (role && !['dosen', 'penguji', 'koordinator', 'kaprodi'].includes(role)) {
       router.replace(`/dashboard/${role}`);
@@ -173,15 +171,15 @@ export default function LaporanApprovePage() {
   const filtered = list.filter((l) => {
     if (filter === 'all') return true;
     const status = normalizeStatus(l.status);
-    if (filter === 'submitted') return isReviewableStatus(status);
+    if (filter === 'submitted') return canReviewLaporan(l);
     return status === filter;
   });
 
-  const reviewable = filtered.filter((item) => item.id && isReviewableStatus(item.status))
+  const reviewable = filtered.filter(canReviewLaporan)
     .map(({ id }) => ({ key: id, target: id }));
   const bulk = useBulkReview(reviewable, dosenAPI.approveLaporan, loadData);
 
-  const waitingCount = list.filter((l) => isReviewableStatus(l.status)).length;
+  const waitingCount = list.filter(canReviewLaporan).length;
   const approvedCount = list.filter((l) => normalizeStatus(l.status) === 'approved').length;
 
   if (loading) {
@@ -191,8 +189,13 @@ export default function LaporanApprovePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={pageTitle}
-        subtitle="Tinjau naskah laporan sidang dan tautan luaran proyek sebelum penjadwalan sidang."
+        title="Laporan Sidang Lama"
+        subtitle="Lihat riwayat laporan dan tinjau pengajuan yang masih memakai formulir laporan sidang."
+        actions={
+          <Button variant="outline" asChild>
+            <Link href={pathname.replace(/laporan-approve\/?$/, 'luaran-approve')}>Persetujuan Luaran</Link>
+          </Button>
+        }
       />
 
       {/* Compact Metric Strip */}
@@ -282,7 +285,7 @@ export default function LaporanApprovePage() {
                     <TableRow key={l.id || l.mahasiswa_id}>
                       {reviewable.length > 0 && (
                         <TableCell data-label="Pilih">
-                          {l.id && isReviewableStatus(status) && (
+                          {canReviewLaporan(l) && (
                             <input type="checkbox" className="size-4" {...bulk.checkbox(l.id)} disabled={bulk.busy || submitting}
                               aria-label={`Pilih laporan sidang ${l.judul_proyek || l.mahasiswa_nama || l.id}`} />
                           )}
@@ -340,7 +343,9 @@ export default function LaporanApprovePage() {
                         </div>
                       </TableCell>
                       <TableCell data-label="Status">
-                        <StatusBadge status={status === 'submitted' ? 'pending' : status} label={statusLabel} />
+                        {l.laporan_dari_luaran
+                          ? <span className="text-xs text-[var(--text-muted)]">Arsip · Ditinjau di Luaran</span>
+                          : <StatusBadge status={status === 'submitted' ? 'pending' : status} label={statusLabel} />}
                       </TableCell>
                       <TableCell data-label="Aksi" className="sm:text-right">
                         <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -359,7 +364,7 @@ export default function LaporanApprovePage() {
                             <TooltipContent>Lihat detail</TooltipContent>
                           </Tooltip>
 
-                          {isReviewableStatus(status) && (
+                          {canReviewLaporan(l) && (
                             <>
                               <Tooltip>
                                 <TooltipTrigger asChild>
@@ -478,7 +483,7 @@ export default function LaporanApprovePage() {
                   </div>
                 </div>
 
-                {isReviewableStatus(detailStatus) ? (
+                {canReviewLaporan(detailRow) ? (
                   <SheetFooter className="border-t border-[var(--line)] sm:flex-row sm:justify-end">
                     <Button
                       type="button"

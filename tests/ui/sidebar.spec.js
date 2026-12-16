@@ -197,19 +197,32 @@ test.describe('Sidebar Component & Grouping (§5.1)', () => {
     test(`Persetujuan Luaran tersedia di sidebar ${role}`, async ({ page, isMobile }) => {
       await setupMockDashboard(page, { role });
       await page.route(/\/api\/dosen\/luaran$/, (route) => route.fulfill({ json: {
-        daftar: [{ id: 'SUB1', status: 'submitted', luaran_nama: 'Poster Proyek', mahasiswa_nama: 'Mahasiswa Uji' }],
+        daftar: [{ id: 'SUB1', status: 'submitted', luaran_nama: 'Laporan', track: 'proyek3', kelompok_nama: 'Kelompok Uji' }],
         ringkasan: { total: 1, menunggu: 1 },
       } }));
+      await page.route(/\/api\/dosen\/laporan$/, (route) => route.fulfill({ json: [
+        { id: 'L1', status: 'pending', laporan_dari_luaran: 1, track: 'proyek3', kelompok_nama: 'Kelompok Uji' },
+        { id: 'L2', status: 'pending', laporan_dari_luaran: 0, track: 'internship1', mahasiswa_nama: 'Mahasiswa Internship' },
+      ] }));
       await page.goto(`/dashboard/${role}`);
       const sidebar = await getSidebarScope(page, isMobile);
       const group = sidebar.getByTestId(`sidebar-group-${groupId}`);
       await expect(group).toHaveAttribute('aria-expanded', 'true');
       const link = sidebar.getByTestId('sidebar-link-luaran-approve');
+      await expect(sidebar.getByTestId('sidebar-link-laporan-approve')).toHaveCount(0);
       await expect(link).toHaveAttribute('href', `/dashboard/${role}/luaran-approve`);
       await link.click();
       await expect(page).toHaveURL(new RegExp(`/dashboard/${role}/luaran-approve$`));
       await expect(page.getByRole('heading', { name: 'Persetujuan Luaran' })).toBeVisible();
-      await expect(page.getByText('Poster Proyek', { exact: true })).toBeVisible();
+      await expect(page.getByText('Laporan', { exact: true })).toBeVisible();
+      await expect(page.getByText('Kelompok Uji', { exact: true })).toBeVisible();
+      await page.getByRole('link', { name: 'Laporan Sidang Lama' }).click();
+      await expect(page).toHaveURL(new RegExp(`/dashboard/${role}/laporan-approve$`));
+      await expect(page.getByText('Arsip · Ditinjau di Luaran')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Setujui laporan Kelompok Uji' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Setujui laporan Mahasiswa Internship' })).toBeVisible();
+      await page.getByRole('link', { name: 'Persetujuan Luaran', exact: true }).last().click();
+      await expect(page).toHaveURL(new RegExp(`/dashboard/${role}/luaran-approve$`));
     });
   }
 
@@ -232,7 +245,7 @@ test.describe('Sidebar Component & Grouping (§5.1)', () => {
 
     const persetujuan = sidebar.getByTestId('sidebar-group-persetujuan');
     if (await persetujuan.getAttribute('aria-expanded') === 'false') await persetujuan.click();
-    await expect(sidebar.getByTestId('sidebar-link-luaran-approve')).toHaveAttribute('href', '/dashboard/dosen/luaran-approve');
+    await expect(sidebar.getByTestId('sidebar-link-luaran-approve')).toHaveAttribute('href', '/dashboard/kaprodi/luaran-approve');
 
     await luaran.click();
     await expect(page).toHaveURL(/dashboard\/koordinator\/luaran-proyek$/);

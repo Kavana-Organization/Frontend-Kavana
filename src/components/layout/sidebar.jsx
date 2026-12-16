@@ -68,9 +68,10 @@ function resolveActiveHref(role, pathname, standaloneItems = [], groups = []) {
   }
 
   let bestMatch = '';
+  const menuPath = pathname.replace(/\/laporan-approve\/?$/, '/luaran-approve');
   const evaluate = (item) => {
     if (!item?.href || item.href === dashboardHref) return;
-    if (pathname === item.href || pathname.startsWith(`${item.href}/`)) {
+    if (menuPath === item.href || menuPath.startsWith(`${item.href}/`)) {
       if (item.href.length > bestMatch.length) {
         bestMatch = item.href;
       }

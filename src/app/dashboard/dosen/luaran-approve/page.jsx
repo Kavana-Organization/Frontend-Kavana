@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { CheckCircle2, ClipboardCheck, ExternalLink, XCircle } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -59,6 +61,7 @@ export default function LuaranDosenPage() {
   const [saring, setSaring] = useState('submitted');
 
   const judul = TITLE_MAP['luaran-approve'] || 'Persetujuan Luaran';
+  const route = usePathname();
 
   const muat = useCallback(async () => {
     const res = await apiRequest('/api/dosen/luaran', { skipCache: true });
@@ -106,7 +109,12 @@ export default function LuaranDosenPage() {
     <div className="space-y-6">
       <PageHeader
         title={judul}
-        subtitle="Tinjau luaran yang dikirim mahasiswa bimbingan Anda. Luaran wajib yang belum disetujui akan menahan penjadwalan sidang."
+        subtitle="Tinjau laporan dan luaran lain yang dikirim mahasiswa bimbingan Anda. Setujui seluruh luaran wajib sebelum penjadwalan sidang."
+        actions={
+          <Button variant="outline" asChild>
+            <Link href={route.replace(/luaran-approve\/?$/, 'laporan-approve')}>Laporan Sidang Lama</Link>
+          </Button>
+        }
       />
 
       <Card variant="muted">

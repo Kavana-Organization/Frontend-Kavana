@@ -433,7 +433,9 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
         const rows = Array.isArray(result.data?.data) ? result.data.data : [];
         const byMenu = {};
         for (const [key, count] of Object.entries(result.data?.unread_by_action ?? {})) {
-          const href = getNotificationHref(currentRole, key);
+          const href = key === 'laporan-approve'
+            ? getNotificationHref(currentRole, 'luaran-approve') || getNotificationHref(currentRole, key)
+            : getNotificationHref(currentRole, key);
           if (href) byMenu[href] = (byMenu[href] || 0) + (Number(count) || 0);
         }
         setInbox({
