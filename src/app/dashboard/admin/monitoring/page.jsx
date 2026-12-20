@@ -163,7 +163,7 @@ export default function MonitoringSistemPage() {
                   {activities.map((activity, index) => (
                     <TableRow key={activity.id || index}>
                       <TableCell data-label="Aktivitas" className="min-w-0">
-                        <span className="text-sm text-[var(--text-strong)] whitespace-normal break-words">
+                        <span className="text-sm text-[var(--text-strong)] whitespace-normal [overflow-wrap:anywhere]">
                           {activity.message || activity.action || '-'}
                         </span>
                       </TableCell>
@@ -261,7 +261,7 @@ export default function MonitoringSistemPage() {
                     <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                       <div className="min-w-0 flex-1 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="outline" className="rounded-md font-mono text-xs">
+                          <Badge variant="outline" className="max-w-full whitespace-normal [overflow-wrap:anywhere] rounded-md font-mono text-xs">
                             {log.action || '-'}
                           </Badge>
                           <StatusBadge
@@ -269,7 +269,7 @@ export default function MonitoringSistemPage() {
                             label={log.result || 'unknown'}
                           />
                           {log.target ? (
-                            <Badge variant="secondary" className="rounded-md font-mono text-xs">
+                            <Badge variant="secondary" className="max-w-full whitespace-normal [overflow-wrap:anywhere] rounded-md font-mono text-xs">
                               {log.target}
                               {log.target_id ? ` #${log.target_id}` : ''}
                             </Badge>

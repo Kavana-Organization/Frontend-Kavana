@@ -597,7 +597,7 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
           {/* Main Content */}
           <main className="min-w-0 flex-1 pb-10">
             {/* Sticky 56px Top Header (NAV-8 & §6.6) */}
-            <header className="sticky top-0 z-20 flex h-14 w-full items-center justify-between border-b border-[var(--line)] bg-[var(--surface-raised)] px-4 lg:px-6">
+            <header className="sticky top-0 z-20 flex h-14 w-full items-center justify-between border-b border-[var(--line)] bg-[var(--surface-raised)] px-2 sm:px-4 lg:px-6">
               {/* Left: Mobile Sheet Trigger + Breadcrumb */}
               <div className="flex min-w-0 items-center gap-3">
                 <div className="lg:hidden">
@@ -609,7 +609,7 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
                     notificationStats={activeInbox?.byMenu}
                   />
                 </div>
-                <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
+                <nav aria-label="Breadcrumb" className="hidden md:flex min-w-0 items-center gap-2 text-sm">
                   <span className="truncate text-[var(--text-muted)]">{ROLE_LABEL[currentRole] || 'Dashboard'}</span>
                   <span aria-hidden="true" className="text-[var(--text-muted)]">/</span>
                   <span data-testid="dashboard-title" className="truncate font-medium text-[var(--text-strong)]">{pageTitle}</span>
@@ -617,7 +617,7 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
               </div>
 
               {/* Right: Quick Search (Ctrl+K), Role Switcher (if multi-role), Date, Notifications, Theme, User menu */}
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-1 sm:gap-2">
                 {isHydrated && todayDate && (
                   <span className="mr-1 hidden text-xs text-[var(--text-muted)] font-mono tabular-nums xl:block">
                     {todayDate}
@@ -634,7 +634,7 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
                     setSearchQuery('');
                     setSearchOpen(true);
                   }}
-                  className="ctp-focus h-11 gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs text-[var(--text-muted)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-strong)]"
+                  className="ctp-focus h-11 max-sm:w-11 gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs text-[var(--text-muted)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-strong)]"
                 >
                   <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span className="hidden md:inline">Cari menu...</span>
@@ -658,16 +658,16 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
                         variant="ghost"
                         data-testid="role-switcher"
                         aria-label="Ganti peran aktif"
-                        className="ctp-focus h-11 gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] px-2.5 text-xs font-medium text-[var(--text-strong)] hover:bg-[var(--surface-sunken)]"
+                        className="ctp-focus h-11 max-sm:w-11 gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] px-2.5 text-xs font-medium text-[var(--text-strong)] hover:bg-[var(--surface-sunken)]"
                       >
                         <Shield className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
                         <span className="hidden sm:inline">{ROLE_LABEL[currentRole] || currentRole}</span>
-                        <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+                        <ChevronDown className="hidden h-3.5 w-3.5 sm:block text-[var(--text-muted)]" aria-hidden="true" />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
-                      align="end"
-                      className="w-48 rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-1 shadow-overlay"
+                      align="end" collisionPadding={8}
+                      className="max-sm:animate-none! w-48 rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-1 shadow-overlay"
                     >
                       <DropdownMenuLabel className="px-3 py-1.5 text-xs text-[var(--text-muted)]">
                         Peran Tersedia
@@ -713,8 +713,8 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
-                    align="end"
-                    className="w-80 rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-1 shadow-overlay"
+                    align="end" collisionPadding={8}
+                    className="max-sm:animate-none! w-80 max-w-[calc(100vw-1rem)] max-h-[min(75dvh,var(--radix-dropdown-menu-content-available-height))] overscroll-contain rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-1 shadow-overlay"
                   >
                     <DropdownMenuLabel className="flex items-center justify-between px-3 py-2">
                       <span className="text-sm font-semibold text-[var(--text-strong)]">Notifikasi</span>
@@ -811,17 +811,17 @@ export function DashboardLayout({ children, allowedRoles = [] }) {
                   <DropdownMenuTrigger asChild>
                     <Button
                       variant="ghost"
-                      className="ctp-focus h-11 gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] pl-2 pr-3 hover:bg-[var(--surface-sunken)]"
+                      className="ctp-focus h-11 gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] max-sm:w-11 max-sm:px-0 sm:pl-2 sm:pr-3 hover:bg-[var(--surface-sunken)]"
                     >
                       <span className="sr-only">Menu pengguna: </span>
                       <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-[hsl(var(--ctp-blue)/0.25)] bg-[hsl(var(--ctp-blue)/0.12)] text-xs font-bold text-blue-800 dark:text-blue-200">
                         {initials}
                       </span>
-                      <span className="hidden text-sm font-medium text-[var(--text-strong)] sm:inline">{displayName.split(' ')[0]}</span>
-                      <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                      <span className="hidden max-w-32 truncate text-sm font-medium text-[var(--text-strong)] sm:inline">{displayName.split(' ')[0]}</span>
+                      <ChevronDown className="hidden h-3.5 w-3.5 sm:block text-[var(--text-muted)]" />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-56 rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-1 shadow-overlay">
+                  <DropdownMenuContent align="end" collisionPadding={8} className="max-sm:animate-none! w-56 rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-1 shadow-overlay">
                     <DropdownMenuLabel className="px-3 py-2">
                       <p className="text-sm font-semibold text-[var(--text-strong)]">{displayName}</p>
                       <p className="text-xs text-[var(--text-muted)]">{ROLE_LABEL[currentRole] || 'User'}</p>
