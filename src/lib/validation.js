@@ -15,6 +15,9 @@ export function isValidGoogleDriveLink(value) {
 }
 
 export function getGoogleDriveLinkError(value, label = 'Link') {
+  const demoApi = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
+  if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true' && demoApi &&
+      String(value || '').trim() === `${demoApi}/uploads/contoh-laporan.pdf`) return '';
   return isValidGoogleDriveLink(value)
     ? ''
     : `${label} harus berupa tautan file atau folder Google Drive.`;

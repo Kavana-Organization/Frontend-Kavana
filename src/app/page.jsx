@@ -1,4 +1,5 @@
 import LandingPage from '@/components/landing/landing-page';
+import DemoLanding from '@/components/auth/demo-landing';
 
 const SITE_URL = 'https://kavana.my.id';
 
@@ -44,6 +45,7 @@ const softwareJsonLd = {
 };
 
 export default function HomePage() {
+  if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') return <DemoLanding />;
   return (
     <>
       <script

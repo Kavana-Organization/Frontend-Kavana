@@ -1,4 +1,5 @@
 import './globals.css';
+import Link from 'next/link';
 import { Public_Sans, JetBrains_Mono } from 'next/font/google';
 import { Providers } from '@/components/providers';
 import { FloatingWhatsApp } from '@/components/shared/floating-whatsapp';
@@ -137,6 +138,7 @@ const themeScript = `
 `;
 
 export default function RootLayout({ children }) {
+  const demo = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
   return (
     <html
       lang="id"
@@ -146,19 +148,25 @@ export default function RootLayout({ children }) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-        <script
+        {demo ? <meta name="robots" content="noindex, nofollow" /> : <><script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
         />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
-        />
+        /></>}
       </head>
       <body className="font-sans antialiased">
         <div className="relative z-10">
+          {demo && (
+            <div className="border-b border-[var(--line)] bg-[var(--accent-soft)] px-4 py-2 text-center text-sm text-[var(--text-strong)]">
+              Mode Demo — Seluruh data merupakan simulasi.{' '}
+              <Link href="/" className="font-semibold underline">Ganti peran</Link>
+            </div>
+          )}
           <Providers>{children}</Providers>
-          <FloatingWhatsApp />
+          {!demo && <FloatingWhatsApp />}
         </div>
       </body>
     </html>

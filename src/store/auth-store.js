@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { getToken, setToken, clearToken, authAPI } from '@/lib/api';
+import { getToken, setToken, clearToken, authAPI, apiRequest } from '@/lib/api';
 
 export const useAuthStore = create((set, get) => ({
     token: null,
@@ -55,7 +55,12 @@ export const useAuthStore = create((set, get) => ({
 
     // Logout (server-side invalidation + local cleanup)
     logout: async () => {
-        await authAPI.logout();
+        if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') {
+            await apiRequest('/api/demo/end', { method: 'POST' });
+            clearToken();
+        } else {
+            await authAPI.logout();
+        }
         set({ token: null, role: null, roles: [], userId: null, user: null });
     },
 
