@@ -11,9 +11,9 @@ import { useAuthStore } from '@/store/auth-store';
 
 const roles = [
   { id: 'mahasiswa', label: 'Mahasiswa', description: 'Ajukan proposal, isi logbook, dan kirim berkas sidang.', icon: GraduationCap },
-  { id: 'dosen', label: 'Dosen Pembimbing', description: 'Tinjau logbook dan luaran mahasiswa bimbingan.', icon: BookOpen },
+  { id: 'dosen', label: 'Dosen Pembimbing', description: 'Tinjau luaran, beri nilai sidang, dan periksa revisi.', icon: BookOpen },
   { id: 'koordinator', label: 'Koordinator', description: 'Validasi proposal, tugaskan pembimbing, dan jadwalkan sidang.', icon: CalendarCheck },
-  { id: 'penguji', label: 'Dosen Penguji', description: 'Lihat jadwal sidang dan catat hasilnya.', icon: ClipboardCheck },
+  { id: 'penguji', label: 'Dosen Penguji', description: 'Nilai mahasiswa, tentukan revisi, dan finalisasi sidang.', icon: ClipboardCheck },
   { id: 'kaprodi', label: 'Kaprodi', description: 'Pantau kegiatan akademik di program studi.', icon: LayoutDashboard },
 ];
 
@@ -21,7 +21,8 @@ const scenarios = [
   ['awal', 'Ajukan proposal'],
   ['bimbingan', 'Catat logbook bimbingan'],
   ['luaran', 'Kirim laporan akhir'],
-  ['revisi', 'Kirim revisi sidang'],
+  ['penilaian', 'Lihat nilai dan hasil sidang'],
+  ['revisi', 'Kirim revisi per luaran'],
 ];
 
 export default function DemoLanding() {
