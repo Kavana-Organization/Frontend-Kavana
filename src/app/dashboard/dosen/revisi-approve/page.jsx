@@ -1,5 +1,7 @@
 'use client';
 
+import { PanelSidang } from '@/components/shared/penilaian-sidang';
+
 import { useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { ClipboardCheck, FileText, Users } from 'lucide-react';
@@ -129,9 +131,11 @@ export default function DosenRevisiApprovePage() {
     <div className="space-y-6">
       <PageHeader
         title={pageTitle}
-        subtitle="Review revisi pasca sidang dari mahasiswa bimbingan Anda."
+        subtitle="Periksa luaran yang Anda minta untuk direvisi."
       />
 
+      <PanelSidang mode="review" />
+      <h3 className="font-semibold">Revisi sidang lama</h3>
       {loadError ? (
         <ErrorState
           title="Gagal memuat daftar revisi sidang"

@@ -1,5 +1,7 @@
 'use client';
 
+import { PanelSidang } from '@/components/shared/penilaian-sidang';
+
 import { useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { BarChart3 } from 'lucide-react';
@@ -101,10 +103,12 @@ export default function MonitoringRevisiPage() {
     <div className="space-y-6">
       <PageHeader
         title={pageTitle}
-        subtitle="Pantau progres revisi pascasidang mahasiswa atau kelompok yang lulus dengan revisi."
+        subtitle="Pantau nilai setiap mahasiswa dan keputusan revisi per luaran."
       >
         <ScopeBadge />
       </PageHeader>
+      <PanelSidang mode="rekap" />
+      <h3 className="font-semibold">Revisi sidang lama</h3>
 
       <Card variant="muted">
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

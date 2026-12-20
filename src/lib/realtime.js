@@ -174,6 +174,9 @@ export const EVENT_PREFIX_MAP = Object.freeze({
   ],
 
   [REALTIME_EVENTS.SIDANG_HASIL_UPDATED]: [
+    '/api/sidang/penilaian',
+    '/api/penguji/sidang',
+    '/api/mahasiswa/ringkasan',
     '/api/mahasiswa/sidang',
     '/api/mahasiswa/revisi-sidang',
     '/api/koordinator/sidang',

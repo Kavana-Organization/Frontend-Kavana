@@ -1,5 +1,7 @@
 'use client';
 
+import { PanelSidang } from '@/components/shared/penilaian-sidang';
+
 import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -124,7 +126,9 @@ export default function RevisiSidangPage() {
         subtitle="Tinjau catatan perbaikan sidang dan unggah berkas revisi yang disetujui penguji."
       />
 
-      {/* Banner hasil sidang */}
+      <PanelSidang mode="mahasiswa" />
+      {sidang?.slot_id && !isLulusRevisi && <p>Tidak ada revisi aktif untuk sidang terakhir.</p>}
+      {!sidang?.slot_id && <>
       {!sidang ? (
         <EmptyState
           icon={ClipboardCheck}
@@ -324,6 +328,7 @@ export default function RevisiSidangPage() {
           )}
         </CardContent>
       </Card>
+      </>}
     </motion.div>
   );
 }

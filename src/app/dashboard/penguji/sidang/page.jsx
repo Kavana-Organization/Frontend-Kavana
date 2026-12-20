@@ -1,5 +1,7 @@
 'use client';
 
+import { PanelSidang } from '@/components/shared/penilaian-sidang';
+
 import { useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -15,15 +17,7 @@ import {
 import { toast } from '@/lib/alert';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
-import { Field } from '@/components/ui/field';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+
 import { PageHeader } from '@/components/layout/page-header';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { LoadingState } from '@/components/shared/loading-state';
@@ -136,10 +130,6 @@ export default function PengujiSidangPage() {
   const [profile, setProfile] = useState(null);
   const [sidang, setSidang] = useState([]);
   const [hasilTarget, setHasilTarget] = useState(null);
-  const [hasilForm, setHasilForm] = useState({ hasil_sidang: 'lulus', catatan_sidang: '' });
-  const [autoSaveAt, setAutoSaveAt] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
-
   const pageTitle = useMemo(() => {
     const segments = String(pathname || '').split('/').filter(Boolean);
     const segment = segments[segments.length - 1];
@@ -156,29 +146,6 @@ export default function PengujiSidangPage() {
 
   const selectSidang = (item) => {
     setHasilTarget(item || null);
-    setAutoSaveAt(null);
-    setHasilForm({
-      hasil_sidang: item?.hasil_sidang || 'lulus',
-      catatan_sidang: item?.catatan_sidang || '',
-    });
-  };
-
-  const updateHasilForm = (patch) => {
-    setHasilForm((prev) => {
-      const next = { ...prev, ...patch };
-      if (hasilTarget?.id) {
-        try {
-          window.localStorage.setItem(
-            `kavana-sidang-draft:${hasilTarget.id}`,
-            JSON.stringify(next)
-          );
-          setAutoSaveAt(new Date());
-        } catch {
-          // Ignore storage errors
-        }
-      }
-      return next;
-    });
   };
 
   const loadData = async (preferredId = null) => {
@@ -225,39 +192,10 @@ export default function PengujiSidangPage() {
     return { total, pending, revisi, completed };
   }, [sidang]);
 
-  const handleSubmitHasil = async (event) => {
-    event.preventDefault();
-    if (!hasilTarget) return;
-    setSubmitting(true);
-    const targetId = hasilTarget.id;
-    try {
-      const result = await pengujiAPI.setHasilSidang(targetId, {
-        hasil_sidang: hasilForm.hasil_sidang,
-        catatan_sidang: hasilForm.catatan_sidang.trim() || undefined,
-      });
-      if (result.ok) {
-        try {
-          window.localStorage.removeItem(`kavana-sidang-draft:${targetId}`);
-        } catch {
-          // Ignore storage error
-        }
-        toast.success(result.data?.message || 'Hasil sidang berhasil disimpan');
-        await loadData(targetId);
-      } else {
-        toast.error(result.error || 'Gagal menyimpan hasil sidang');
-      }
-    } catch {
-      toast.error('Kesalahan jaringan');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   if (loading) {
     return <LoadingState variant="dashboard" label="Memuat data sidang penguji" />;
   }
 
-  const inputCls = 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-strong)]';
   const activeDocuments = extractDocumentLinks(hasilTarget);
   const isTargetCompleted = String(hasilTarget?.status || '').toLowerCase() === 'completed';
 
@@ -502,91 +440,7 @@ export default function PengujiSidangPage() {
                     </div>
                   </div>
                 ) : (
-                  <form
-                    onSubmit={handleSubmitHasil}
-                    data-testid="sidang-segmented-form"
-                    className="space-y-4"
-                  >
-                    <div
-                      data-testid="sidang-autosave-indicator"
-                      className="flex items-center justify-between gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface-sunken)] px-3 py-2 text-xs text-[var(--text-muted)]"
-                    >
-                      <span>Formulir tersegmen · penyimpanan draf otomatis aktif</span>
-                      <span className="font-mono tabular-nums text-[var(--text-strong)]">
-                        {autoSaveAt ? 'Draf tersimpan otomatis' : 'Siap diisi'}
-                      </span>
-                    </div>
-
-                    <fieldset className="rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-3.5 space-y-3">
-                      <legend className="px-1 text-xs font-semibold text-[var(--text-strong)]">
-                        Segmen 1 · Keputusan Hasil Sidang
-                      </legend>
-                      <Field label="Hasil Sidang" required>
-                        {(a11y) => (
-                          <Select
-                            name="hasil_sidang"
-                            value={hasilForm.hasil_sidang}
-                            onValueChange={(value) => updateHasilForm({ hasil_sidang: value })}
-                          >
-                            <SelectTrigger
-                              id={a11y.id}
-                              aria-describedby={a11y['aria-describedby']}
-                              className={cn(inputCls, 'w-full')}
-                            >
-                              <SelectValue placeholder="Pilih hasil" />
-                            </SelectTrigger>
-                            <SelectContent className="bg-[var(--surface-raised)] border-[var(--line)]">
-                              {HASIL_OPTIONS.map((option) => (
-                                <SelectItem key={option.value} value={option.value}>
-                                  {option.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        )}
-                      </Field>
-                    </fieldset>
-
-                    <fieldset className="rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-3.5 space-y-3">
-                      <legend className="px-1 text-xs font-semibold text-[var(--text-strong)]">
-                        Segmen 2 · Catatan & Evaluasi Penguji
-                      </legend>
-                      <Field
-                        label="Catatan Sidang"
-                        hint="Tuliskan catatan keputusan, poin revisi, atau alasan ketidaklulusan."
-                      >
-                        {(a11y) => (
-                          <Textarea
-                            {...a11y}
-                            name="catatan_sidang"
-                            rows={5}
-                            value={hasilForm.catatan_sidang}
-                            onChange={(event) => updateHasilForm({ catatan_sidang: event.target.value })}
-                            placeholder="Isi catatan keputusan, poin revisi, atau alasan tidak lulus"
-                            className={inputCls}
-                          />
-                        )}
-                      </Field>
-                    </fieldset>
-
-                    <div
-                      data-testid="sidang-inline-validation"
-                      className="rounded-xl border border-[var(--line)] bg-[var(--surface-sunken)] px-3.5 py-2.5 text-xs text-[var(--text-muted)]"
-                    >
-                      {hasilForm.hasil_sidang === 'lulus_revisi'
-                        ? 'Jika dipilih lulus dengan revisi, mahasiswa akan masuk ke alur revisi sidang. Disarankan mencantumkan poin revisi pada catatan sidang.'
-                        : hasilForm.hasil_sidang === 'tidak_lulus' && !hasilForm.catatan_sidang.trim()
-                          ? 'Disarankan mengisi alasan ketidaklulusan pada catatan sidang sebelum menyimpan.'
-                          : 'Keputusan ini akan menyimpan hasil sidang mahasiswa.'}
-                    </div>
-
-                    <div className="flex justify-end pt-2 border-t border-[var(--line)]">
-                      <Button type="submit" disabled={submitting}>
-                        <UserRound className="h-4 w-4" />
-                        <span>{submitting ? 'Menyimpan...' : 'Simpan Hasil'}</span>
-                      </Button>
-                    </div>
-                  </form>
+                  <PanelSidang mode="nilai" slot={hasilTarget.slot_id || hasilTarget.id} after={() => loadData(hasilTarget.id)} />
                 )}
               </CardContent>
             </Card>
