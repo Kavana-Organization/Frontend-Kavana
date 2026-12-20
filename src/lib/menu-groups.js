@@ -99,7 +99,7 @@ export const GROUP_DEFS = {
       {
         id: 'sidang',
         label: 'Sidang',
-        ids: ['revisi-approve'],
+        ids: ['penilaian', 'revisi-approve'],
         defaultOpen: false,
         pendingKeys: ['revisi-approve'],
       },
@@ -133,7 +133,7 @@ export const GROUP_DEFS = {
       {
         id: 'dosen-pembimbing',
         label: 'Dosen Pembimbing',
-        ids: ['mahasiswa-bimbingan', 'bimbingan-approve', 'luaran-approve', 'revisi-approve'],
+        ids: ['mahasiswa-bimbingan', 'bimbingan-approve', 'luaran-approve', 'penilaian', 'revisi-approve'],
         defaultOpen: true,
         pendingKeys: ['mahasiswa-bimbingan', 'bimbingan-approve', 'luaran-approve', 'revisi-approve'],
       },
@@ -170,7 +170,7 @@ export const GROUP_DEFS = {
       {
         id: 'persetujuan',
         label: 'Persetujuan',
-        ids: ['mahasiswa-bimbingan', 'bimbingan-approve', 'luaran-approve', 'revisi-approve'],
+        ids: ['mahasiswa-bimbingan', 'bimbingan-approve', 'luaran-approve', 'penilaian', 'revisi-approve'],
         defaultOpen: false,
         pendingKeys: ['mahasiswa-bimbingan', 'bimbingan-approve', 'luaran-approve', 'revisi-approve'],
       },
@@ -203,7 +203,7 @@ export const GROUP_DEFS = {
       {
         id: 'dosen-pembimbing',
         label: 'Dosen Pembimbing',
-        ids: ['mahasiswa-bimbingan', 'bimbingan-approve', 'luaran-approve', 'revisi-approve'],
+        ids: ['mahasiswa-bimbingan', 'bimbingan-approve', 'luaran-approve', 'penilaian', 'revisi-approve'],
         defaultOpen: false,
         pendingKeys: ['mahasiswa-bimbingan', 'bimbingan-approve', 'luaran-approve', 'revisi-approve'],
       },

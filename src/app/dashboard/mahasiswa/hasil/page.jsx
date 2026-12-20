@@ -1,5 +1,7 @@
 'use client';
 
+import { PanelSidang } from '@/components/shared/penilaian-sidang';
+
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -126,7 +128,7 @@ export default function HasilPage() {
     void muat();
   }, [muat, role, router]);
 
-  if (error) return <ErrorState title="Hasil akhir gagal dimuat" description={error} onRetry={muat} />;
+  if (error) return <><PanelSidang mode="hasil" /><ErrorState title="Hasil akhir gagal dimuat" description={error} onRetry={muat} /></>;
   if (!data) return <LoadingState variant="dashboard" label="Memuat hasil akhir" />;
 
   const { ringkasan, luaran, sidang } = data;
@@ -162,6 +164,7 @@ export default function HasilPage() {
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="space-y-6">
       <PageHeader title="Nilai & Hasil Akhir" subtitle="Status kelulusan sidang, nilai akhir, dan ringkasan pemenuhan syarat akademik." />
+      <PanelSidang mode="hasil" />
 
       <Card variant="muted" className="p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

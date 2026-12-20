@@ -1,4 +1,5 @@
 'use client';
+import { BobotSidang } from '@/components/shared/penilaian-sidang';
 
 import { useEffect, useState } from 'react';
 import { ArchiveRestore, ClipboardList, FilePlus2, Pencil, Trash2, X } from 'lucide-react';
@@ -275,6 +276,7 @@ export default function LuaranProyekPage() {
         </CardContent>}
       </Card>
 
+      {periode && <BobotSidang key={jadwalId} id={jadwalId} />}
       {periode && !selesai && hasil?.luaran.ok && <form onSubmit={simpan} className="rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] p-4">
         <fieldset disabled={Boolean(aksi)} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="lg:col-span-2">

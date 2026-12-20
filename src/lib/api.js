@@ -88,7 +88,7 @@ export function invalidateApiCache(prefixes = [], options = {}) {
  * - Emit event ber-tipe yang dapat disubscribe per resource oleh halaman lain
  *   maupun lintas tab.
  */
-function triggerMutationEvent(type, meta = {}) {
+export function triggerMutationEvent(type, meta = {}) {
     const prefixes = EVENT_PREFIX_MAP[type] || [];
     if (prefixes.length > 0) {
         invalidateApiCache(prefixes, { broadcast: false });
@@ -589,14 +589,6 @@ export const koordinatorAPI = {
 
     // Revisi pasca sidang (monitoring)
     getRevisiMonitoring: () => apiRequest('/api/koordinator/revisi-sidang'),
-    setHasilSidang: (id, payload) =>
-        apiRequest(`/api/sidang/${id}/hasil`, {
-            method: 'PATCH',
-            body: JSON.stringify(payload),
-        }).then((result) => {
-            if (result.ok) triggerMutationEvent(REALTIME_EVENTS.SIDANG_HASIL_UPDATED);
-            return result;
-        }),
     getAllMahasiswa: (options = {}) => {
         const grouped = options.grouped !== false;
         return apiRequest(`/api/koordinator/mahasiswa${grouped ? '' : '?grouped=false'}`);
@@ -617,14 +609,6 @@ export const pengujiAPI = {
         if (primary.ok) return primary;
         return apiRequest('/api/koordinator/sidang');
     },
-    setHasilSidang: (id, payload) =>
-        apiRequest(`/api/sidang/${id}/hasil`, {
-            method: 'PATCH',
-            body: JSON.stringify(payload),
-        }).then((result) => {
-            if (result.ok) triggerMutationEvent(REALTIME_EVENTS.SIDANG_HASIL_UPDATED);
-            return result;
-        }),
 };
 
 // ========================================

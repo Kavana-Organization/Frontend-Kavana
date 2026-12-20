@@ -5,7 +5,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   AlertTriangle,
   CalendarClock,
-  CheckCircle2,
   Clock3,
   MapPin,
   Plus,
@@ -16,7 +15,6 @@ import { toast } from '@/lib/alert';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { Field } from '@/components/ui/field';
 import {
   Select,
@@ -98,9 +96,6 @@ export default function JadwalSidangPage() {
   const [kandidat, setKandidat] = useState([]);
   const [menjadwalkan, setMenjadwalkan] = useState(false);
   const [penguji, setPenguji] = useState([]);
-  const [hasilTarget, setHasilTarget] = useState(null);
-  const [hasilForm, setHasilForm] = useState({ hasil_sidang: 'lulus', catatan_sidang: '' });
-  const [submittingHasil, setSubmittingHasil] = useState(false);
   const [selectedDateFilter, setSelectedDateFilter] = useState('all');
   const [loadError, setLoadError] = useState(false);
 
@@ -149,6 +144,7 @@ export default function JadwalSidangPage() {
     label: item.kelompok_id ? (item.kelompok_nama || `Kelompok ${item.kelompok_id}`) : item.nama,
     members: item.kelompok_id ? item.anggota?.map((member) => member.nama).filter(Boolean).join(', ') : null,
     dosenId: normalizeId(item.dosen_id),
+    pendamping: normalizeId(item.dosen_id_2),
     target: item.kelompok_id
       ? { kelompok_id: item.kelompok_id, jadwal_id: item.jadwal_id }
       : { mahasiswa_id: item.id },
@@ -161,13 +157,14 @@ export default function JadwalSidangPage() {
   const hasRemainingCandidate = eligibleOptions.length > 0;
   const selected = eligibleOptions.find((item) => item.value === form.target);
   const selectedDosenId = selected?.dosenId;
+  const pendamping = selected?.pendamping;
 
   const conflictWarning = useMemo(() => {
     const pengujiId = normalizeId(form.penguji_id);
     const tanggal = form.tanggal;
     const waktu = normalizeWaktu(form.waktu);
 
-    if (selectedDosenId && pengujiId && selectedDosenId === pengujiId) {
+    if (pengujiId && [selectedDosenId, pendamping].includes(pengujiId)) {
       return 'Dosen pembimbing dan penguji tidak boleh orang yang sama.';
     }
     if (!tanggal || !waktu) return null;
@@ -184,26 +181,13 @@ export default function JadwalSidangPage() {
       return 'Ruangan sudah dipakai pada tanggal dan jam tersebut.';
     }
 
-    if (selectedDosenId) {
-      const conflict = slotJadwal.find((j) => (
-        normalizeId(j?.dosen_id) === selectedDosenId || normalizeId(j?.penguji_id) === selectedDosenId
-      ));
-      if (conflict) {
-        return `Dosen pembimbing (${conflict.dosen_nama || conflict.penguji_nama || 'dosen'}) sudah dijadwalkan pada slot ini.`;
-      }
+    const penilai = [selectedDosenId, pendamping, pengujiId].filter(Boolean);
+    if (slotJadwal.some(j => [j.dosen_id, j.pembimbing_kedua_id, j.penguji_id]
+      .some(id => penilai.includes(normalizeId(id))))) {
+      return 'Salah satu penilai sudah dijadwalkan pada slot ini.';
     }
-
-    if (pengujiId) {
-      const conflict = slotJadwal.find((j) => (
-        normalizeId(j?.dosen_id) === pengujiId || normalizeId(j?.penguji_id) === pengujiId
-      ));
-      if (conflict) {
-        return `Penguji yang dipilih sudah dijadwalkan sebagai ${normalizeId(conflict.dosen_id) === pengujiId ? 'pembimbing' : 'penguji'} pada slot ini.`;
-      }
-    }
-
     return null;
-  }, [form.penguji_id, form.tanggal, form.waktu, form.ruangan, selectedDosenId, jadwal]);
+  }, [pendamping, form.penguji_id, form.tanggal, form.waktu, form.ruangan, selectedDosenId, jadwal]);
 
   const groupedJadwal = useMemo(() => {
     const raw = Array.isArray(jadwal) ? jadwal : [];
@@ -322,37 +306,6 @@ export default function JadwalSidangPage() {
     }
   };
 
-  const openHasil = (item) => {
-    setHasilTarget(item);
-    setHasilForm({
-      hasil_sidang: item?.hasil_sidang || 'lulus',
-      catatan_sidang: item?.catatan_sidang || '',
-    });
-  };
-
-  const handleSubmitHasil = async (e) => {
-    e.preventDefault();
-    if (!hasilTarget) return;
-    setSubmittingHasil(true);
-    try {
-      const res = await koordinatorAPI.setHasilSidang(hasilTarget.id, {
-        hasil_sidang: hasilForm.hasil_sidang,
-        catatan_sidang: hasilForm.catatan_sidang.trim() || undefined,
-      });
-      if (res.ok) {
-        toast.success(res.data?.message || 'Hasil sidang berhasil disimpan');
-        setHasilTarget(null);
-        loadData();
-      } else {
-        toast.error(res.error || 'Gagal menyimpan hasil sidang');
-      }
-    } catch {
-      toast.error('Kesalahan jaringan');
-    } finally {
-      setSubmittingHasil(false);
-    }
-  };
-
   if (loading) {
     return <LoadingState variant="table" label="Memuat jadwal sidang" />;
   }
@@ -363,7 +316,7 @@ export default function JadwalSidangPage() {
     <div className="space-y-6">
       <PageHeader
         title={pageTitle}
-        subtitle="Atur jadwal presentasi sidang, ruang, penguji utama, dan tetapkan hasil sidang."
+        subtitle="Atur jadwal presentasi sidang, ruang, dan penguji utama. Pembimbing otomatis menjadi penilai."
       >
         <Button
           type="button"
@@ -505,7 +458,7 @@ export default function JadwalSidangPage() {
                       </div>
                       <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-[var(--text-muted)]">
                         <span className="rounded-md border border-[var(--line)] bg-[var(--surface-sunken)] px-2 py-0.5 text-[var(--text-body)] break-words">
-                          Pembimbing: {j.dosen_nama || '-'}
+                          Pembimbing: {[j.dosen_nama, j.pembimbing_kedua_nama].filter(Boolean).join(' & ') || '-'}
                         </span>
                         <span className="rounded-md border border-[var(--line)] bg-[var(--surface-sunken)] px-2 py-0.5 text-[var(--text-body)] break-words">
                           Penguji: {j.penguji_nama || '-'}
@@ -514,17 +467,7 @@ export default function JadwalSidangPage() {
                     </div>
                     <div className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-end shrink-0">
                       <StatusBadge status={getStatusKey(j.status)} label={statusLabel(j.status)} />
-                      {String(j.status || '').toLowerCase() !== 'completed' ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => openHasil(j)}
-                        >
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          <span>Selesaikan</span>
-                        </Button>
-                      ) : j.hasil_sidang ? (
+                      {j.hasil_sidang ? (
                         <StatusBadge
                           status={j.hasil_sidang}
                           label={HASIL_OPTIONS.find((o) => o.value === j.hasil_sidang)?.label || j.hasil_sidang}
@@ -678,7 +621,7 @@ export default function JadwalSidangPage() {
               Catatan
             </legend>
             <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-              Syarat kelayakan: bimbingan minimal 8 sesi disetujui dan laporan sidang disetujui. Penguji utama tidak boleh sama dengan dosen pembimbing atau bentrok pada tanggal dan waktu yang sama.
+              Syarat kelayakan: bimbingan minimal 8 sesi disetujui dan seluruh luaran wajib disetujui. Penguji utama tidak boleh sama dengan dosen pembimbing atau bentrok pada tanggal dan waktu yang sama.
             </p>
             {!hasRemainingCandidate ? (
               <div className="rounded-lg border border-[var(--line)] bg-[var(--surface-sunken)] px-3 py-2 text-xs text-[var(--text-muted)] flex items-start gap-2">
@@ -713,76 +656,7 @@ export default function JadwalSidangPage() {
         </form>
       </DashboardDialog>
 
-      <DashboardDialog
-        open={!!hasilTarget}
-        onOpenChange={(open) => {
-          if (!open) setHasilTarget(null);
-        }}
-        title="Selesaikan Sidang"
-        className="max-w-md max-h-[90vh] overflow-y-auto"
-      >
-        <h3 className="mb-3 text-lg font-semibold text-[var(--text-strong)]">Tandai Hasil Sidang</h3>
-        {hasilTarget ? (
-          <form onSubmit={handleSubmitHasil} className="space-y-4">
-            <p className="text-sm text-[var(--text-body)] break-words">
-              {hasilTarget.display_nama || hasilTarget.mahasiswa_nama || '-'} ·{' '}
-              <span className="font-mono text-xs tabular-nums">
-                {formatTanggal(hasilTarget.tanggal)} {formatWaktu(hasilTarget.waktu)}
-              </span>
-            </p>
-            <Field label="Hasil Sidang" required>
-              {(a11y) => (
-                <Select
-                  name="hasil_sidang"
-                  value={hasilForm.hasil_sidang}
-                  onValueChange={(v) => setHasilForm({ ...hasilForm, hasil_sidang: v })}
-                >
-                  <SelectTrigger
-                    id={a11y.id}
-                    aria-describedby={a11y['aria-describedby']}
-                    className={cn(inputCls, 'w-full')}
-                  >
-                    <SelectValue placeholder="Pilih hasil" />
-                  </SelectTrigger>
-                  <SelectContent className="bg-[var(--surface-raised)] border-[var(--line)]">
-                    {HASIL_OPTIONS.map((opt) => (
-                      <SelectItem key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            </Field>
-            <Field label="Catatan Sidang (Opsional)">
-              {(a11y) => (
-                <Textarea
-                  {...a11y}
-                  name="catatan_sidang"
-                  rows={3}
-                  value={hasilForm.catatan_sidang}
-                  onChange={(e) => setHasilForm({ ...hasilForm, catatan_sidang: e.target.value })}
-                  placeholder="Catatan untuk mahasiswa, mis. poin revisi"
-                  className={inputCls}
-                />
-              )}
-            </Field>
-            <div className="rounded-lg border border-[var(--line)] bg-[var(--surface-sunken)] px-3 py-2 text-xs text-[var(--text-muted)]">
-              {hasilForm.hasil_sidang === 'lulus_revisi'
-                ? 'Mahasiswa akan menerima email dan menu revisi sidang akan terbuka.'
-                : 'Hasil ini akan langsung men-set sidang ke status completed.'}
-            </div>
-            <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-[var(--line)]">
-              <Button type="button" variant="outline" onClick={() => setHasilTarget(null)}>
-                Batal
-              </Button>
-              <Button type="submit" disabled={submittingHasil}>
-                {submittingHasil ? 'Menyimpan...' : 'Simpan Hasil'}
-              </Button>
-            </div>
-          </form>
-        ) : null}
-      </DashboardDialog>
+
     </div>
   );
 }
