@@ -43,7 +43,7 @@ export function BobotSidang({ id }) {
   const [b, setB] = useState(null);
   const [busy, setBusy] = useState(false);
   if (!data) return <p role="status">{error || 'Memuat bobot…'}</p>;
-  const nilai = b ?? data.bobot;
+  const nilai = data.terkunci ? data.bobot : (b ?? data.bobot);
   return (
     <form
       className={box}
@@ -58,7 +58,10 @@ export function BobotSidang({ id }) {
         if (r.ok) {
           toast.success('Bobot disimpan');
           reload();
-        } else toast.error(r.error);
+        } else {
+          if (r.status === 409) reload();
+          toast.error(r.error);
+        }
       }}
     >
       <h3 className="font-semibold">Bobot penilaian sidang</h3>

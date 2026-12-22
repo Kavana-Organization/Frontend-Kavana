@@ -9,9 +9,14 @@ const LONG_DRIVE_URL =
 
 const mockStats = {
   total_mahasiswa: 2,
-  pending_bimbingan: 2,
-  pending_laporan: 1,
-  bimbingan_minggu_ini: 3,
+  bimbingan_pending: 2,
+  laporan_pending: 1,
+  luaran_pending: 0,
+  antrean: [
+    { id: 301, jenis: 'laporan', waktu: '2026-02-25', mahasiswa_nama: 'Aulia Putri Maharani' },
+    { id: 202, jenis: 'bimbingan', waktu: '2026-03-01', mahasiswa_nama: 'Aulia Putri Maharani' },
+    { id: 201, jenis: 'bimbingan', waktu: '2026-03-10', mahasiswa_nama: LONG_STUDENT_NAME },
+  ],
 };
 
 const mockMahasiswa = [
@@ -127,6 +132,7 @@ const mockRevisi = [
 const mockSidang = [
   {
     id: 501,
+    slot_id: 'S1',
     mahasiswa_nama: LONG_STUDENT_NAME,
     npm: '1214088',
     judul_proyek: LONG_PROPOSAL_TITLE,
@@ -170,7 +176,7 @@ const mockQrSignature = {
   },
 };
 
-async function setupMockRole(page, role = 'dosen', { onHasilPatch } = {}) {
+async function setupMockRole(page, role = 'dosen') {
   const userName = ACADEMIC_DOSEN_NAME;
 
   await page.route('**/*', async (route) => {
@@ -300,15 +306,6 @@ async function setupMockRole(page, role = 'dosen', { onHasilPatch } = {}) {
       });
     }
 
-    if (url.includes('/sidang/') && url.includes('/hasil') && req.method() === 'PATCH') {
-      const payload = req.postDataJSON();
-      if (onHasilPatch) onHasilPatch(payload);
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ message: 'Hasil sidang berhasil disimpan' }),
-      });
-    }
 
     return route.fulfill({
       status: 200,
@@ -346,6 +343,33 @@ async function setupMockRole(page, role = 'dosen', { onHasilPatch } = {}) {
   }, { activeRole: role, name: userName });
 }
 
+// API sidang memakai satu versi per slot, termasuk saat anggota lain mengirim berkas.
+function sesiSidang(overrides = {}) {
+  return {
+    id: 'S1', versi: 1, mulai: true, terkunci: false, bobot: 60, periode: 'Proyek 3',
+    tanggal: '2026-07-15', waktu: '09:30:00', ruangan: 'Lab', kelompok: true,
+    anggota: [{ id: 'A', nama: 'Nisa', npm: '101' }, { id: 'B', nama: 'Raka', npm: '102' }],
+    formulir: [{ id: 'P', nama: 'Arif', saya: true }, { id: 'D', nama: 'Dewi', selesai: true }],
+    luaran: [{ id: 'L', nama: 'Laporan', jenis: 'file' }, { id: 'V', nama: 'Aplikasi', jenis: 'link' }],
+    revisi: [], akhir: [], ...overrides,
+  };
+}
+
+function sesiMahasiswa(overrides) {
+  const s = sesiSidang(overrides);
+  s.anggota = s.anggota.filter(m => m.id === 'A');
+  s.formulir = s.formulir.map(f => ({ ...f, saya: false, selesai: true }));
+  s.luaran = [];
+  return s;
+}
+
+function revisiAplikasi(riwayat = []) {
+  return {
+    id: 'V', nama: 'Aplikasi', jenis: 'link', riwayat,
+    peminta: [{ id: 'P', nama: 'Arif', catatan: 'Perbarui demo' }, { id: 'D', nama: 'Dewi', catatan: 'Lengkapi menu' }],
+  };
+}
+
 async function checkNoHorizontalOverflow(page) {
   const isOverflowing = await page.evaluate(() => {
     const root = document.documentElement;
@@ -362,8 +386,8 @@ test.describe('Task 13 — Dosen & Penguji Pages Redesign', () => {
     await setupMockRole(page, 'dosen');
     await page.goto('/dashboard/dosen');
 
-    const queueCard = page.locator('[data-testid="dosen-queue-card"]');
-    const studentsCard = page.locator('[data-testid="dosen-students-card"]');
+    const queueCard = page.getByRole('region', { name: 'Perlu tindakan Anda' });
+    const studentsCard = page.getByText('Mahasiswa bimbingan', { exact: true }).filter({ visible: true }).last();
     await expect(queueCard).toBeVisible();
     await expect(studentsCard).toBeVisible();
 
@@ -371,7 +395,7 @@ test.describe('Task 13 — Dosen & Penguji Pages Redesign', () => {
     const studentsBox = await studentsCard.boundingBox();
     expect(queueBox.y).toBeLessThan(studentsBox.y);
 
-    const queueItems = page.locator('[data-testid="dosen-queue-item"]');
+    const queueItems = queueCard.getByRole('listitem');
     await expect(queueItems).toHaveCount(3);
 
     // Oldest pending item: 2026-02-25 (laporan 301) -> 2026-03-01 (bimbingan 202) -> 2026-03-10 (bimbingan 201)
@@ -644,14 +668,59 @@ test.describe('Task 13 — Dosen & Penguji Pages Redesign', () => {
     expect(await noteLabel.getAttribute('for')).toBe(await noteTextarea.getAttribute('id'));
   });
 
-  test('Penguji sidang: two-pane assessment layout with Field-bound controls and unchanged field names', async ({ page }) => {
-    let submittedPayload = null;
-    await setupMockRole(page, 'penguji', {
-      onHasilPatch: (payload) => {
-        submittedPayload = payload;
-      },
+  test('Koordinator mengatur bobot dan melihat angka terkunci jika penilaian sudah dimulai', async ({ page }) => {
+    await setupMockRole(page, 'koordinator');
+    await page.route('**/api/koordinator/jadwal', route => route.fulfill({
+      json: [{ id: 'J', semester: 5, nama: 'Proyek 3', status: 'active' }],
+    }));
+    const periode = { bobot: 60, terkunci: false };
+    const message = 'Bobot terkunci setelah penilaian pertama atau periode selesai.';
+    const perubahan = [];
+    await page.route('**/api/sidang/penilaian/bobot/J', route => {
+      const req = route.request();
+      if (req.method() === 'GET') return route.fulfill({ json: periode });
+      perubahan.push({ method: req.method(), ...req.postDataJSON() });
+      if (periode.terkunci) return route.fulfill({ status: 409, json: { message } });
+      periode.bobot = req.postDataJSON().bobot;
+      return route.fulfill({ json: periode });
     });
-    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/dashboard/koordinator/luaran-proyek');
+    const bobot = page.getByRole('spinbutton', { name: /Penguji utama/ });
+    const simpan = page.getByRole('button', { name: 'Simpan bobot' });
+    await expect(bobot).toHaveValue('60');
+    await bobot.fill('70');
+    await expect(page.getByText('Pembimbing 30%', { exact: true })).toBeVisible();
+    const refreshed = page.waitForResponse(r => r.url().endsWith('/bobot/J') && r.request().method() === 'GET');
+    await simpan.click();
+    await refreshed;
+    await expect(bobot).toHaveValue('70');
+
+    // Dosen memasukkan nilai pertama saat koordinator masih menyunting bobot.
+    await bobot.fill('65');
+    periode.terkunci = true;
+    await simpan.click();
+    await expect.poll(() => perubahan).toEqual([{ method: 'PATCH', bobot: 70 }, { method: 'PATCH', bobot: 65 }]);
+    await expect(page.getByText(message, { exact: true })).toBeVisible();
+    await expect(bobot).toBeDisabled();
+    await expect(bobot).toHaveValue('70');
+    await expect(simpan).toHaveCount(0);
+  });
+
+  test('Penguji sidang menyimpan nilai per mahasiswa sebelum finalisasi manual', async ({ page }) => {
+    await setupMockRole(page, 'penguji');
+    const sesi = sesiSidang();
+    const payloads = [];
+    await page.route('**/api/sidang/penilaian/**', route => {
+      const req = route.request();
+      if (req.method() === 'GET') return route.fulfill({ json: [sesi] });
+      const action = req.url().split('/').pop();
+      const body = req.postDataJSON();
+      payloads.push({ action, ...body });
+      if (action === 'nilai') Object.assign(sesi.formulir[0], body, { selesai: true });
+      if (action === 'final') sesi.hasil = body.hasil;
+      sesi.versi++;
+      return route.fulfill({ json: { ok: true } });
+    });
     await page.goto('/dashboard/penguji/sidang');
 
     const layout = page.locator('[data-testid="penguji-sidang-layout"]');
@@ -664,27 +733,116 @@ test.describe('Task 13 — Dosen & Penguji Pages Redesign', () => {
     // Side-by-side on lg desktop
     const leftBox = await leftPane.boundingBox();
     const rightBox = await rightPane.boundingBox();
-    expect(leftBox.x).toBeLessThan(rightBox.x);
+    if (page.viewportSize().width >= 1024) expect(leftBox.x).toBeLessThan(rightBox.x);
+    else expect(leftBox.y).toBeLessThan(rightBox.y);
 
     // Documents and schedule on left
     await expect(leftPane).toContainText('Naskah Laporan Sidang');
     await expect(leftPane).toContainText('Ruang Sidang Gedung Rektorat Lt. 3');
 
-    // Evaluation form on right with Field bindings and unchanged field names
-    const hasilLabel = rightPane.locator('label:has-text("Hasil Sidang")');
-    const hasilTrigger = rightPane.getByRole('combobox');
-    expect(await hasilLabel.getAttribute('for')).toBe(await hasilTrigger.getAttribute('id'));
-
-    const catatanLabel = rightPane.locator('label:has-text("Catatan Sidang")');
-    const catatanTextarea = rightPane.locator('textarea[name="catatan_sidang"]');
-    expect(await catatanLabel.getAttribute('for')).toBe(await catatanTextarea.getAttribute('id'));
-
-    await catatanTextarea.fill('Siap disetujui penguji');
-    await rightPane.getByRole('button', { name: /Simpan Hasil/i }).click();
-    await expect.poll(() => submittedPayload).toEqual({
-      hasil_sidang: 'lulus',
-      catatan_sidang: 'Siap disetujui penguji',
+    const finalisasi = rightPane.getByRole('button', { name: 'Finalisasi hasil sidang' });
+    await expect(finalisasi).toBeDisabled();
+    await rightPane.getByRole('spinbutton', { name: /Nisa/ }).fill('85');
+    await rightPane.getByRole('spinbutton', { name: /Raka/ }).fill('79.5');
+    await rightPane.getByRole('checkbox', { name: 'Aplikasi' }).check();
+    await rightPane.getByLabel('Catatan Aplikasi').fill('Perbarui demo');
+    await rightPane.getByRole('button', { name: 'Simpan nilai dan catatan' }).click();
+    await expect(finalisasi).toBeEnabled();
+    await expect.poll(() => payloads[0]).toEqual({
+      action: 'nilai', versi: 1, nilai: [{ id: 'A', angka: 85 }, { id: 'B', angka: 79.5 }],
+      permintaan: [{ id: 'V', catatan: 'Perbarui demo' }],
     });
+    await expect(rightPane.locator('option[value="lulus"]')).toHaveJSProperty('disabled', true);
+    await rightPane.getByLabel('Keputusan penguji utama').selectOption('lulus_revisi');
+    await rightPane.getByLabel('Catatan sidang').fill('Tinjau tautan');
+    await finalisasi.click();
+    await expect.poll(() => payloads[1]).toEqual({
+      action: 'final', versi: 2, hasil: 'lulus_revisi', catatan: 'Tinjau tautan',
+    });
+  });
+
+  test('Pembimbing sidang Internship memberi nilai tanpa tombol finalisasi', async ({ page }) => {
+    await setupMockRole(page, 'dosen');
+    const s = sesiSidang({
+      periode: 'Internship 1', kelompok: false, anggota: [{ id: 'A', nama: 'Nisa', npm: '101' }],
+      formulir: [{ id: 'P', nama: 'Arif' }, { id: 'D', nama: 'Dewi' }, { id: 'X', nama: 'Dedi', saya: true }],
+    });
+    await page.route('**/api/sidang/penilaian/dosen', route => route.fulfill({ json: [s] }));
+    let formulir;
+    await page.route('**/api/sidang/penilaian/S1/nilai', route => {
+      formulir = route.request().postDataJSON();
+      Object.assign(s.formulir[2], formulir, { selesai: true });
+      s.versi++;
+      return route.fulfill({ json: { ok: true } });
+    });
+    await page.goto('/dashboard/dosen/penilaian');
+    await expect(page.getByText(/Penguji 3.*Dedi.*20%/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Finalisasi/ })).toHaveCount(0);
+    await page.getByRole('spinbutton', { name: /Nisa/ }).fill('90');
+    await page.getByRole('checkbox', { name: 'Laporan' }).check();
+    await expect(page.getByLabel('Catatan Laporan')).toHaveAttribute('required', '');
+    await page.getByLabel('Catatan Laporan').fill('Lengkapi hasil uji');
+    await page.getByRole('button', { name: 'Simpan nilai dan catatan' }).click();
+    await expect.poll(() => formulir).toEqual({
+      versi: 1, nilai: [{ id: 'A', angka: 90 }], permintaan: [{ id: 'L', catatan: 'Lengkapi hasil uji' }],
+    });
+    await expect(page.getByText(/Penguji 3.*Dedi.*Sudah menilai/)).toBeVisible();
+    await checkNoHorizontalOverflow(page);
+  });
+
+  test('Revisi terpilih menampilkan kedua arahan dan hanya mengirim luaran yang diminta', async ({ page }) => {
+    await setupMockRole(page, 'mahasiswa');
+    const s = sesiMahasiswa({ hasil: 'lulus_revisi', revisi: [revisiAplikasi()], versi: 4 });
+    await page.route('**/api/mahasiswa/revisi-sidang', route => route.fulfill({ json: {
+      sidang: { slot_id: 'S1', hasil_sidang: 'lulus_revisi' }, is_kelompok: true, revisi: [],
+    } }));
+    await page.route('**/api/sidang/penilaian/mahasiswa', route => route.fulfill({ json: [s] }));
+    let kiriman;
+    await page.route('**/api/sidang/penilaian/S1/kirim', route => {
+      kiriman = route.request().postDataBuffer().toString();
+      return route.fulfill({ json: { ok: true } });
+    });
+    await page.goto('/dashboard/mahasiswa/revisi-sidang');
+    await expect(page.getByText(/Perbarui demo/)).toBeVisible();
+    await expect(page.getByText(/Lengkapi menu/)).toBeVisible();
+    await expect(page.locator('input[type=file]')).toHaveCount(0);
+    await page.getByLabel('Tautan revisi').fill('https://example.org/demo');
+    await page.getByRole('button', { name: 'Kirim revisi' }).click();
+    await expect.poll(() => kiriman).toContain('https://example.org/demo');
+    expect(kiriman).toMatch(/name="luaran"\s+V/);
+    expect(kiriman).toMatch(/name="versi"\s+4/);
+    await checkNoHorizontalOverflow(page);
+  });
+
+  test('Penguji menyetujui versi terkini melalui Approve Revisi Sidang', async ({ page }) => {
+    await setupMockRole(page, 'penguji');
+    const versi = { waktu: '2026-12-15T07:00:00Z', isi: 'https://example.org/demo', review: [] };
+    const s = sesiSidang({ hasil: 'lulus_revisi', revisi: [revisiAplikasi([versi])], versi: 5 });
+    await page.route('**/api/sidang/penilaian/dosen', route => route.fulfill({ json: [s] }));
+    let payload;
+    await page.route('**/api/sidang/penilaian/S1/review', route => {
+      payload = route.request().postDataJSON();
+      return route.fulfill({ json: { ok: true } });
+    });
+    await page.goto('/dashboard/penguji/revisi-approve');
+    await expect(page.getByRole('link', { name: 'Buka tautan' })).toHaveAttribute('href', versi.isi);
+    await page.getByLabel('Catatan pemeriksaan').fill('Sesuai');
+    await page.getByRole('button', { name: 'Setujui', exact: true }).click();
+    await expect.poll(() => payload).toEqual({ versi: 5, luaran: 'V', setuju: true, catatan: 'Sesuai' });
+  });
+
+  test('Nilai gabungan hanya tampil setelah seluruh revisi disetujui', async ({ page }) => {
+    await setupMockRole(page, 'mahasiswa');
+    const s = sesiMahasiswa({ hasil: 'lulus_revisi', revisi: [revisiAplikasi()], akhir: [] });
+    await page.route('**/api/sidang/penilaian/mahasiswa', route => route.fulfill({ json: [s] }));
+    await page.goto('/dashboard/mahasiswa/hasil');
+    await expect(page.getByText('Nilai diterbitkan setelah semua revisi disetujui.')).toBeVisible();
+    await expect(page.getByText(/Nilai akhir Nisa/)).toHaveCount(0);
+    s.hasil = 'lulus';
+    s.akhir = [{ id: 'A', angka: 87 }];
+    await page.reload();
+    await expect(page.getByText('Nilai akhir Nisa · 87')).toBeVisible();
+    await checkNoHorizontalOverflow(page);
   });
 
   test('Re-exported routes resolve page titles through TITLE_MAP and breadcrumb per role namespace', async ({ page }) => {
@@ -740,4 +898,3 @@ test.describe('Task 13 — Dosen & Penguji Pages Redesign', () => {
     }
   });
 });
-

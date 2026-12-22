@@ -61,13 +61,15 @@ test.describe('Task 6: Menu Grouping Module Specifications', () => {
       }
     }
 
-    // Verify first group defaultOpen is true and subsequent groups are false
+    const additionalOpen = {
+      koordinator: ['mahasiswa-dan-sidang', 'dosen-pembimbing'],
+      developer: ['observabilitas'],
+    };
     for (const role of roles) {
       const groups = GROUP_DEFS[role].groups;
-      expect(groups[0].defaultOpen, `First group of ${role} (${groups[0].id}) should have defaultOpen = true`).toBe(true);
-      for (let i = 1; i < groups.length; i++) {
-        expect(groups[i].defaultOpen, `Subsequent group of ${role} (${groups[i].id}) should have defaultOpen = false`).toBe(false);
-      }
+      expect(groups.filter(g => g.defaultOpen).map(g => g.id)).toEqual([
+        groups[0].id, ...(additionalOpen[role] || []),
+      ]);
     }
   });
 
@@ -173,39 +175,29 @@ test.describe('Task 6: Menu Grouping Module Specifications', () => {
     expect(syntheticGroups[syntheticGroups.length - 1].id, '"Lainnya" must be the trailing group').toBe('lainnya');
   });
 
-  test('Assertion (d): For Kaprodi with hideIds = KAPRODI_KOORDINATOR_MENU_IDS, "Otoritas Koordinator" is completely absent', async () => {
+  test('Kaprodi tanpa penugasan koordinator tetap melihat jadwal dan rekap sidang', async () => {
     const { groupMenu, KAPRODI_KOORDINATOR_MENU_IDS } = await import('../../src/lib/menu-groups.js');
     const { MENU_CONFIG } = await import('../../src/lib/constants.js');
-
-    // With hideIds = KAPRODI_KOORDINATOR_MENU_IDS
-    const filteredResult = groupMenu('kaprodi', MENU_CONFIG.kaprodi, {
-      hideIds: KAPRODI_KOORDINATOR_MENU_IDS,
-    });
-
-    const otoritasGroup = filteredResult.groups.find(
-      (g) => g.id === 'otoritas-koordinator' || g.label === 'Otoritas Koordinator'
-    );
-    expect(otoritasGroup, '"Otoritas Koordinator" group must be absent when koordinator role is not assigned').toBeUndefined();
-
-    // Verify revisi-monitoring is preserved in manajemen-prodi (Pre-flight Ruling 4)
-    const manajemenProdiGroup = filteredResult.groups.find((g) => g.id === 'manajemen-prodi');
-    expect(manajemenProdiGroup).toBeDefined();
-    expect(manajemenProdiGroup.items.map((i) => i.id)).toContain('revisi-monitoring');
-
-    // Without hideIds, "Otoritas Koordinator" IS present with all 5 items
-    const unfilteredResult = groupMenu('kaprodi', MENU_CONFIG.kaprodi);
-    const unfilteredOtoritasGroup = unfilteredResult.groups.find(
-      (g) => g.id === 'otoritas-koordinator' || g.label === 'Otoritas Koordinator'
-    );
-    expect(unfilteredOtoritasGroup, '"Otoritas Koordinator" must be present when not hidden').toBeDefined();
-    expect(unfilteredOtoritasGroup.items.length).toBe(5);
-    expect(unfilteredOtoritasGroup.items.map((i) => i.id)).toEqual([
-      'kelola-periode',
-      'validasi-proposal',
-      'approve-pembimbing',
-      'daftar-mahasiswa',
-      'jadwal-sidang',
+    const { groups } = groupMenu('kaprodi', MENU_CONFIG.kaprodi, { hideIds: KAPRODI_KOORDINATOR_MENU_IDS });
+    expect(groups.find(g => g.id === 'periode-dan-proposal')).toBeUndefined();
+    expect(groups.find(g => g.id === 'mahasiswa').items.map(i => i.id)).toEqual([
+      'monitoring', 'daftar-mahasiswa', 'jadwal-sidang', 'revisi-monitoring',
     ]);
+    const all = groupMenu('kaprodi', MENU_CONFIG.kaprodi);
+    expect(all.groups.find(g => g.id === 'periode-dan-proposal').items.map(i => i.id)).toEqual([
+      'kelola-periode', 'validasi-proposal', 'approve-pembimbing',
+    ]);
+  });
+
+  test('Setiap peran dosen memiliki akses pribadi ke penilaian dan pemeriksaan revisi', async () => {
+    const { groupMenu } = await import('../../src/lib/menu-groups.js');
+    const { MENU_CONFIG } = await import('../../src/lib/constants.js');
+    for (const role of ['dosen', 'penguji', 'kaprodi', 'koordinator']) {
+      const { groups } = groupMenu(role, MENU_CONFIG[role]);
+      const links = groups.flatMap(g => g.items.map(i => i.href));
+      expect(links).toContain(`/dashboard/${role}/penilaian`);
+      expect(links).toContain(`/dashboard/${role}/revisi-approve`);
+    }
   });
 
   test('Assertion (e): separator* entries never appear in standalone or any group items', async () => {
